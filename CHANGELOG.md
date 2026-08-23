@@ -2,6 +2,22 @@
 
 All notable public changes are recorded here.
 
+## 0.3.0
+
+- Restored deformable bonded-layer forces as real compatibility-based contributions to nonlinear
+  equilibrium. Elastic strain is regularized with a geometry-derived, side-specific tributary arc
+  length; users no longer provide `transferLength` or `developmentLength`.
+- `startStation` and `endStation` define the fully effective interval with inclusive interface
+  boundaries and no development ramp. One bonded side is permitted per interface, while multiple
+  same-side layers remain supported independently.
+- Bonded-layer capacity attainment is an engineering reinforcement limit. Static rigid-plastic
+  analyses retain minimum-required static-admissibility recovery, distinct from deformable path
+  compatibility forces.
+- Existing tendon topology, external-anchor tangency, unilateral contact, fixed-active-set contact
+  tangent, and numerical recovery mechanics are unchanged.
+- Known limitations remain: this is not a full bond-slip/FRCM model, and rigid-block results depend
+  on the physical voussoir discretization.
+
 ## 0.2.1
 
 - Dramatically accelerated nonlinear analysis of masonry arches with discrete extrados tendons and

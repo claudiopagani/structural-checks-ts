@@ -132,11 +132,18 @@ be a physical corner contact. `reinforcementState.contactBoundary` publishes the
 current start/end material stations and boundary kinds; the current normalized side-arc station is
 still a coordinate on the reference extrados. The interval is null when the cable is fully detached.
 
-Bonded layers are separate zero-thickness reinforcements. `startStation` and `endStation` define a
-strict effective side-boundary interval. Full assigned tensile capacity is available inside and the
-layer is absent outside. The model contains no block range or automatic development calculation.
-Block selection may be converted to stations by a consumer UI, but block indices are not physical
-reinforcement data and do not appear in normalized reinforcement geometry.
+Bonded layers are separate zero-thickness reinforcements. `startStation` and `endStation` define the
+fully effective side-boundary interval: an interface is active when its side station satisfies
+`startStation <= station <= endStation`, and the layer is absent outside. The model contains no
+block range or automatic development calculation. Block selection may be converted to stations by a
+consumer UI, but block indices are not physical reinforcement data and do not appear in normalized
+reinforcement geometry.
+
+In deformable path analyses, each active bonded layer is a passive, tension-only compatibility
+spring. Its actual local force participates in nonlinear equilibrium and uses the geometry-derived
+side-arc tributary length around the interface. In rigid-plastic static and limit analyses, the
+bonded layer retains its separate minimum-required-static-admissibility recovery meaning; those
+forces are not compatibility forces and are not interchangeable with path results.
 
 ## Engineering objectives
 
@@ -316,11 +323,13 @@ moment actions still recover the exact masonry-only resultant. If an aggregate i
 library does not relabel the reinforced-section resultant as masonry-only: exact masonry interface
 checks and the thrust line are `null`/not verifiable.
 
-`debondingStrain` is an assigned equivalent limiting strain used only to derive the tensile-force
-cap `A E epsilon` in this simplified static bonded-layer model. It does not model bond-slip,
-development length, interface shear stress, peeling, fracture energy, or physical debonding
-propagation. The effective layer interval must already reflect the user's separate bond and
-anchorage assessment; the library applies no automatic development, transfer, or end reduction.
+`debondingStrain` is an assigned equivalent limiting strain used to derive the tensile-force cap
+`A E epsilon` in this simplified bonded-layer model. It applies to both the static admissibility
+recovery and the deformable compatibility force; the two routes still have different mechanical
+meanings. It does not model bond-slip, development length, interface shear stress, peeling, fracture
+energy, or physical debonding propagation. The effective layer interval must already reflect the
+user's separate bond and anchorage assessment; the library applies no automatic development,
+transfer, or end reduction.
 
 `failureMode` classifies physical mechanism families, not the number of failed criteria. All
 criteria of one family resolve to the family's mode: within the reinforcement family, rupture or
