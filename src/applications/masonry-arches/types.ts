@@ -518,8 +518,8 @@ export interface BondedLayerReinforcementInput {
   readonly tensileStrength?: number;
   /**
    * Assigned equivalent limiting strain used to derive the axial tensile-force cap
-   * `area * elasticModulus * debondingStrain` in the simplified static bonded-layer model. It is
-   * not a bond-slip, development-length, interface-shear, peeling, fracture-energy, or physical
+   * `area * elasticModulus * debondingStrain` in the simplified bonded-layer model. It is not a
+   * bond-slip, development-length, interface-shear, peeling, fracture-energy, or physical
    * debonding-propagation model.
    */
   readonly debondingStrain?: number;
@@ -1156,10 +1156,8 @@ export interface BondedLayerInterfaceStateResult {
   readonly interfaceId: string;
   readonly interfaceIndex: number;
   readonly side: "intrados" | "extrados";
-  /**
-   * Minimum-required layer force at this interface recovered by static admissibility; null when
-   * the static problem does not determine a unique value (see `state`).
-   */
+  /** Actual compatibility force in deformable/path analysis, or static recovery force. Null only
+   * when the static problem does not determine a unique value (see `state`). */
   readonly force: number | null;
   /** Effective capacity at this interface: the full assigned capacity inside the effective
    * interval and zero outside it (interfaces outside the interval publish no entry). */
@@ -1176,12 +1174,10 @@ export interface BondedLayerStateResult {
   readonly endStation: number;
   readonly tensileCapacity: number;
   readonly governingCapacityLimit: NormalizedBondedLayerReinforcement["governingCapacityLimit"];
-  /**
-   * The recovered force is the minimum required reinforcement force compatible with the
-   * statically admissible section solution — a lower-bound quantity, never a unique physical
-   * force from strain compatibility.
-   */
-  readonly analysisMeaning: "minimum-required-static-admissibility";
+  /** Meaning of the per-interface force values in this result. */
+  readonly analysisMeaning:
+    | "minimum-required-static-admissibility"
+    | "deformable-interface-compatibility";
   readonly maximumForce: number | null;
   readonly maximumUtilizationRatio: number | null;
   readonly interfaces: readonly BondedLayerInterfaceStateResult[];

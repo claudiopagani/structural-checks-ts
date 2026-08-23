@@ -58068,11 +58068,11 @@
     },
     "sourceFiles": {
       "javascript": 480,
-      "typescript": 538
+      "typescript": 539
     },
     "tests": {
       "javascript": 131,
-      "typescript": 442
+      "typescript": 443
     },
     "validationCampaigns": {
       "javascript": 17,

@@ -20,7 +20,7 @@ import {
  *
  * - K. the effective interval applies the full capacity immediately inside [start, end] and
  *   nothing outside; no development factor exists;
- * - L. intrados and extrados layers coexist in one section domain;
+ * - L. opposite-side layers are rejected at one effective interface;
  * - M. static recovery returns the minimum-required force for one layer, null with
  *   not-uniquely-determined for non-unique multi-layer splits, and never fabricates a force.
  */
@@ -161,47 +161,26 @@ void test("K2. the equilibrium analysis reports inactive states without any deve
 // L. Simultaneous intrados + extrados layers
 // ---------------------------------------------------------------------------
 
-void test("L1. intrados and extrados layers coexist in one section domain", () => {
+void test("L1. intrados and extrados layers are rejected at one effective interface", () => {
   const model = bondedModel("bonded-l1", [
     intradosLayer("I", { tensileStrength: 400 }),
     intradosLayer("E", { side: "extrados", tensileStrength: 600 }),
   ]);
-  const sections = resolveBondedLayerInterfaceSections(model);
-  const crownIndex = nearestInterface(model, 0.5);
-  const crown = sections[crownIndex]!;
-  assert.equal(crown.contributions.length, 2);
-  assert.ok(Math.abs(crown.contributions[0]!.coordinate + 0.5) <= 1e-9);
-  assert.ok(Math.abs(crown.contributions[1]!.coordinate - 0.5) <= 1e-9);
-  assert.equal(crown.contributions[0]!.capacity, 4);
-  assert.equal(crown.contributions[1]!.capacity, 6);
-  // The reinforced domain widens on both moment sides: the intrados layer adds c*h to the
-  // positive moment, the extrados layer adds c*h to the negative moment.
-  const domain = evaluateMasonryArchBondedSectionDomain(model, crownIndex, 10);
-  assert.ok(Math.abs(domain.maximumMoment - (5 + 4)) <= 1e-9);
-  assert.ok(Math.abs(domain.minimumMoment - (-5 - 6)) <= 1e-9);
-  assert.deepEqual(
-    domain.contributions.map((item) => item.side),
-    ["intrados", "extrados"],
+  assert.throws(
+    () => resolveBondedLayerInterfaceSections(model),
+    /effective bonded layers on both boundaries/,
   );
 });
 
-void test("L2. both layers together admit an equilibrium neither admits alone at its own limit", () => {
-  // A resultant just outside the bare wedge on both sides is admissible only with both layers.
+void test("L2. opposite-side rejection is deterministic for static section-domain analysis", () => {
   const model = bondedModel("bonded-l2", [
     intradosLayer("I", { tensileStrength: 400 }),
     intradosLayer("E", { side: "extrados", tensileStrength: 600 }),
   ]);
-  const crownIndex = nearestInterface(model, 0.5);
-  const domain = evaluateMasonryArchBondedSectionDomain(model, crownIndex, 10);
-  assert.ok(domain.minimumMoment < -5 && domain.maximumMoment > 5);
-  // The combined domain contains the bare wedge and both single-layer domains.
-  const bare = evaluateMasonryArchBondedSectionDomain(
-    bondedModel("bonded-l2-bare", []),
-    nearestInterface(bondedModel("bonded-l2-bare", []), 0.5),
-    10,
+  assert.throws(
+    () => evaluateMasonryArchBondedSectionDomain(model, nearestInterface(model, 0.5), 10),
+    /effective bonded layers on both boundaries/,
   );
-  assert.ok(domain.maximumMoment >= bare.maximumMoment);
-  assert.ok(domain.minimumMoment <= bare.minimumMoment);
 });
 
 // ---------------------------------------------------------------------------
@@ -287,55 +266,16 @@ void test("M2. non-unique layer forces retain the uniquely determined masonry ag
   assert.ok(Math.abs(recovery.masonryResultants[crownIndex]!.moment - 3) <= 1e-6);
 });
 
-void test("M3. a unique multi-layer split is recovered exactly", () => {
-  // Wedge h = 1, intrados (y = -0.5, c = 10) + extrados (y = +0.5, c = 10), N = 5, M = +3.5:
-  // the unique minimum is T_intrados = 1, T_extrados = 0.
+void test("M3. static recovery rejects an effective opposite-side pair", () => {
   const model = bondedModel("bonded-m3", [
     intradosLayer("I", { tensileStrength: 1000 }),
     intradosLayer("E", { side: "extrados", tensileStrength: 1000 }),
   ]);
   const baseLaws = resolveBaseMasonryArchInterfaceLaws(model);
-  const crownIndex = nearestInterface(model, 0.5);
-  const resultants: RigidBlockInterfaceResultant2D[] = model.geometry.interfaces.map(
-    (item, index): RigidBlockInterfaceResultant2D => ({
-      interfaceId: item.id,
-      index,
-      normalForce: index === crownIndex ? 5 : 0,
-      shearForce: 0,
-      moment: index === crownIndex ? 3.5 : 0,
-      eccentricity: null,
-      normalizedEccentricity: null,
-      thrustPoint: null,
-      admissibilityMargins: {
-        compression: 0,
-        intrados: 0,
-        extrados: 0,
-        friction: null,
-        compressionStrength: null,
-        resultantDomain: null,
-      },
-    }),
+  assert.throws(
+    () => recoverBondedLayerStaticState(model, baseLaws, [], 1e-6),
+    /effective bonded layers on both boundaries/,
   );
-  const recovery = recoverBondedLayerStaticState(model, baseLaws, resultants, 1e-6);
-  const intradosCrown = recovery.bondedLayerState
-    .find((layer) => layer.reinforcementId === "I")!
-    .interfaces.find((item) => item.interfaceIndex === crownIndex)!;
-  const extradosCrown = recovery.bondedLayerState
-    .find((layer) => layer.reinforcementId === "E")!
-    .interfaces.find((item) => item.interfaceIndex === crownIndex)!;
-  assert.ok(
-    intradosCrown.force !== null && Math.abs(intradosCrown.force - 1) <= 1e-6,
-    `intrados force expected 1, got ${intradosCrown.force}`,
-  );
-  assert.ok(
-    extradosCrown.force !== null && Math.abs(extradosCrown.force) <= 1e-6,
-    `extrados force expected 0, got ${extradosCrown.force}`,
-  );
-  assert.equal(intradosCrown.state, "active");
-  assert.equal(extradosCrown.state, "inactive");
-  // The masonry-only resultant shift uses both contributions.
-  assert.ok(Math.abs(recovery.masonryResultants[crownIndex]!.normalForce - 6) <= 1e-6);
-  assert.ok(Math.abs(recovery.masonryResultants[crownIndex]!.moment - 3.0) <= 1e-6);
 });
 
 void test("M4. infeasible sections and insufficient capacity are never fabricated", () => {

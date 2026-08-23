@@ -17,6 +17,7 @@ import {
 } from "../../domain/solvers/continuation/index.js";
 import {
   addCompactBandedValue,
+  compactBandedValue,
   compactBandedMatrixToDense,
   createCompactBandedMatrix,
   type CompactBandedMatrix,
@@ -85,7 +86,8 @@ import {
   masonryArchFailureModeFromEvents,
   shouldStopMasonryArchPathForEvents,
 } from "./pathEvents.js";
-import { createMasonryArchPathState, recoverBondedLayerStateFromDeformable } from "./pathState.js";
+import { assembleDeformableBondedLayers } from "./deformableBondedLayers.js";
+import { createMasonryArchPathState } from "./pathState.js";
 
 type Matrix = number[][];
 type Vector = number[];
@@ -176,6 +178,19 @@ function addTangentDiagonal(
       addCompactBandedValue(matrix, index, index, factor * diagonal[index]!);
     } else {
       matrix[index]![index] = matrix[index]![index]! + factor * diagonal[index]!;
+    }
+  }
+}
+
+function addCompactBandedMatrix(target: CompactBandedMatrix, source: CompactBandedMatrix): void {
+  if (target.size !== source.size) {
+    throw new Error("Bonded-layer tangent size does not match the interface tangent size.");
+  }
+  for (let row = 0; row < source.size; row += 1) {
+    const firstColumn = Math.max(0, row - source.lowerBandwidth);
+    const lastColumn = Math.min(source.size - 1, row + source.upperBandwidth);
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      addCompactBandedValue(target, row, column, compactBandedValue(source, row, column));
     }
   }
 }
@@ -456,6 +471,10 @@ function evaluateSystem(
     includeTangent,
     numericalCohesionOffset,
   );
+  const bonded =
+    context.model.bondedLayers.length === 0
+      ? null
+      : assembleDeformableBondedLayers(context.model, q, includeTangent);
   const reinforcement = assembleReinforcement(
     context.model,
     q,
@@ -465,11 +484,13 @@ function evaluateSystem(
   const fixed = externalSystem(context.model, context.fixedLoads.actions, q, includeTangent);
   const scalable = externalSystem(context.model, context.scalableLoads.actions, q, includeTangent);
   const residual = [...interfaces.vector];
+  if (bonded !== null) addVector(residual, bonded.vector);
   addVector(residual, reinforcement.vector, fixedLoadFactor);
   addVector(residual, fixed.vector, fixedLoadFactor);
   addVector(residual, scalable.vector, lambda);
   let tangent: TangentMatrix = interfaces.tangent;
   if (includeTangent) {
+    if (bonded !== null) addCompactBandedMatrix(tangent, bonded.tangent);
     addTangentDiagonal(tangent, fixed.tangentDiagonal, fixedLoadFactor);
     addTangentDiagonal(tangent, scalable.tangentDiagonal, lambda);
     if (fixedLoadFactor !== 0 && context.model.reinforcements.length > 0) {
@@ -504,11 +525,7 @@ function evaluateSystem(
     interfaces: interfaces.evaluations,
     trialStates: interfaces.trialStates,
     reinforcement: reportedReinforcement,
-    bondedLayerState: recoverBondedLayerStateFromDeformable(
-      context.model,
-      interfaces.evaluations,
-      context.tolerance,
-    ),
+    bondedLayerState: bonded?.state ?? [],
     displacements: qToDisplacements(context.model, q),
   };
 }
@@ -2334,7 +2351,7 @@ function analyzeMasonryArchPathCore(
       verifiedLimitPoint,
       designStateCorrectorAttempts,
       tangentLambdaComponentAtTermination: tangentLambdaComponent,
-      tangent: "corotational-interface-plus-numerical-reinforcement",
+      tangent: "corotational-interface-plus-numerical-reinforcement-plus-bonded-layer",
       linearSolver,
     },
   };
@@ -2388,7 +2405,7 @@ function analyzeMasonryArchPathCore(
       "Fixed loads and initial reinforcement actions are proportionally initialized before scalable loading; active reinforcement uses its assigned T0 as part of the fixed state and passive reinforcement has T0 = 0.",
       "External dead-load forces retain their global direction while their material application points follow the block motion.",
       "Intrados reinforcement follows rigid deviators (open tendons with arch or external anchors, or a closed loop through two return deviators); an extrados tendon uses a compression-only taut-cable contact envelope.",
-      "Bonded layers in deformable/path analyses are assessed as static-admissibility capacity contributions on the converged resultant field; they do not contribute constitutive stiffness or force to the deformable equilibrium residual, and their reported state is the minimum-required static-admissibility recovery against the masonry limit domain, never a strain-compatibility force.",
+      "Bonded layers in deformable/path analyses are passive tension-only compatibility springs with geometry-derived side-arc tributary length; their actual capped forces and finite-difference tangent are included in the nonlinear equilibrium residual. Static equilibrium and limit analyses retain their independent minimum-required static-admissibility recovery semantics.",
       "The design-state verification follows the primary equilibrium branch with adaptive arc length and certifies the exact lambda = 1 state with a fixed-lambda Newton corrector; an overshooting arc step is never accepted as the design state.",
       "A certified global limit point requires positive branch-turning evidence between two consecutive converged states with opposite-signed load increments above the numerical noise threshold, plus rising-side refinement with halved arc increments; the certified lambda is the maximum lambda verified on the primary branch. A singular or nearly vertical continuation tangent is only a suspected-critical-point diagnostic, a tangent-solve exception is only a numerical diagnostic, and a discrete local plastic event or max(steps.lambda) is never a certified limit point.",
       "Diagnostics such as lastConvergedLambda, maximumObservedLambda, and lambdaBracket are numerical observables, never capacity, never failure, and never the engineering verdict.",

@@ -494,10 +494,7 @@ void test("I. bonded reinforcement stays a real capacity with Heyman-type masonr
   );
   assert.equal(result.outputs.engineeringAssessment?.status, "PASS");
   const layer = result.outputs.steps.at(-1)!.state.bondedLayerState[0]!;
-  // Bonded layers keep the static-admissibility meaning in the path analysis: the recovered
-  // per-interface forces are minimum-required values against the masonry-only limit domain and
-  // are never strain-compatibility forces.
-  assert.equal(layer.analysisMeaning, "minimum-required-static-admissibility");
+  assert.equal(layer.analysisMeaning, "deformable-interface-compatibility");
   assert.equal(layer.interfaces.length, 10, "all ten joints carry a bonded-section state");
   for (const item of layer.interfaces) {
     assert.ok(item.capacity > 0, "the layer is effective inside its interval");

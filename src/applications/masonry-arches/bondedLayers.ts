@@ -10,6 +10,7 @@ import { solveBoundedMinimumProblem } from "./reinforcementLinearProgram.js";
 import type {
   BondedLayerStateResult,
   MasonryArchInterfaceGeometry,
+  NormalizedMasonryArchGeometry,
   NormalizedBondedLayerReinforcement,
   NormalizedMasonryArchModel,
 } from "./types.js";
@@ -28,8 +29,24 @@ export interface BondedLayerInterfaceContribution {
 
 export interface BondedLayerInterfaceSection {
   readonly interface: MasonryArchInterfaceGeometry;
-  /** Independent contributions of every effective layer; several sides can coexist. */
+  /** Independent contributions of every effective same-side layer. */
   readonly contributions: readonly BondedLayerInterfaceContribution[];
+}
+
+/** Internal immutable geometry data reused by static and deformable bonded-layer analyses. */
+export interface BondedLayerGeometryCache {
+  readonly interfaceSideStations: Readonly<{
+    readonly intrados: readonly number[];
+    readonly extrados: readonly number[];
+  }>;
+  readonly tributaryLengths: Readonly<{
+    readonly intrados: readonly number[];
+    readonly extrados: readonly number[];
+  }>;
+  readonly blockSideLengths: Readonly<{
+    readonly intrados: readonly number[];
+    readonly extrados: readonly number[];
+  }>;
 }
 
 const GAUSS_NODES = [
@@ -65,9 +82,15 @@ function integrateArcLengthJacobian(
  * to the interface cut, divided by the total side arc length. Bonded-layer effective intervals are
  * expressed in this side stationing.
  */
-function interfaceSideStations(
-  geometry: NormalizedMasonryArchModel["geometry"],
-): ReadonlyMap<number, { readonly intrados: number; readonly extrados: number }> {
+const geometryCache = new WeakMap<NormalizedMasonryArchGeometry, BondedLayerGeometryCache>();
+
+/** @internal Returns reference-geometry bonded-layer stationing and tributary lengths. */
+export function getBondedLayerGeometryCache(
+  geometry: NormalizedMasonryArchGeometry,
+): BondedLayerGeometryCache {
+  const cached = geometryCache.get(geometry);
+  if (cached !== undefined) return cached;
+
   const stations = geometry.interfaces.map((item) => item.station);
   const intradosCumulative = [0];
   const extradosCumulative = [0];
@@ -83,26 +106,54 @@ function interfaceSideStations(
   }
   const intradosTotal = intradosCumulative.at(-1)!;
   const extradosTotal = extradosCumulative.at(-1)!;
-  const result = new Map<number, { readonly intrados: number; readonly extrados: number }>();
-  stations.forEach((station, index) => {
-    result.set(station, {
-      intrados: intradosTotal > 0 ? intradosCumulative[index]! / intradosTotal : 0,
-      extrados: extradosTotal > 0 ? extradosCumulative[index]! / extradosTotal : 0,
+  const blockIntradosLengths = geometry.voussoirs.map((voussoir) =>
+    integrateArcLengthJacobian(geometry, "intrados", voussoir.startStation, voussoir.endStation),
+  );
+  const blockExtradosLengths = geometry.voussoirs.map((voussoir) =>
+    integrateArcLengthJacobian(geometry, "extrados", voussoir.startStation, voussoir.endStation),
+  );
+  const tributary = (blockLengths: readonly number[]): number[] =>
+    geometry.interfaces.map((_, interfaceIndex) => {
+      let length = 0;
+      if (interfaceIndex > 0) length += 0.5 * blockLengths[interfaceIndex - 1]!;
+      if (interfaceIndex < geometry.voussoirs.length) length += 0.5 * blockLengths[interfaceIndex]!;
+      if (!(length > 0)) {
+        throw new Error(
+          `Bonded-layer tributary length at interface ${interfaceIndex} must be positive.`,
+        );
+      }
+      return length;
     });
-  });
+  const result: BondedLayerGeometryCache = {
+    interfaceSideStations: {
+      intrados: intradosCumulative.map((value) => (intradosTotal > 0 ? value / intradosTotal : 0)),
+      extrados: extradosCumulative.map((value) => (extradosTotal > 0 ? value / extradosTotal : 0)),
+    },
+    tributaryLengths: {
+      intrados: tributary(blockIntradosLengths),
+      extrados: tributary(blockExtradosLengths),
+    },
+    blockSideLengths: {
+      intrados: blockIntradosLengths,
+      extrados: blockExtradosLengths,
+    },
+  };
+  geometryCache.set(geometry, result);
   return result;
 }
 
 export function resolveBondedLayerInterfaceSections(
   model: NormalizedMasonryArchModel,
 ): readonly BondedLayerInterfaceSection[] {
-  const sideStations = interfaceSideStations(model.geometry);
+  const sideStations = getBondedLayerGeometryCache(model.geometry).interfaceSideStations;
   const tolerance = 1e-10;
-  return model.geometry.interfaces.map((geometry) => {
-    const stations = sideStations.get(geometry.station)!;
+  return model.geometry.interfaces.map((geometry, interfaceIndex) => {
     const contributions = model.bondedLayers
       .map((layer): BondedLayerInterfaceContribution | null => {
-        const sideStation = layer.side === "intrados" ? stations.intrados : stations.extrados;
+        const sideStation =
+          layer.side === "intrados"
+            ? sideStations.intrados[interfaceIndex]!
+            : sideStations.extrados[interfaceIndex]!;
         const effective =
           sideStation >= layer.startStation - tolerance &&
           sideStation <= layer.endStation + tolerance;
@@ -114,6 +165,12 @@ export function resolveBondedLayerInterfaceSections(
         };
       })
       .filter((item): item is BondedLayerInterfaceContribution => item !== null);
+    const sides = new Set(contributions.map((item) => item.layer.side));
+    if (sides.size > 1) {
+      throw new Error(
+        `Interface ${geometry.id} has effective bonded layers on both boundaries; the deformable bonded-layer model supports one active side per interface.`,
+      );
+    }
     return { interface: geometry, contributions };
   });
 }

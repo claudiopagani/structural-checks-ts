@@ -283,11 +283,7 @@ void test("9. tendon yielding before lambda one fails with the verification limi
   assert.ok(result.outputs.capacity.lambdaVerificationLimit < 1);
 });
 
-void test("10. bonded layers stay static-admissibility quantities and never fabricate a path failure", () => {
-  // Bonded layers exert no force in the deformable path equilibrium: their per-step state is the
-  // minimum-required static recovery of the converged interface resultants against the masonry
-  // limit domain. With unbounded compression strength the recovered minimum is zero, so the layer
-  // reports inactive states and the design passes without any bonded-layer event.
+void test("10. bonded layers are compatibility forces in the deformable path", () => {
   const result = analyzeMasonryArchPath(
     arch({
       voussoirs: 9,
@@ -309,16 +305,13 @@ void test("10. bonded layers stay static-admissibility quantities and never fabr
     designOptions,
   );
   assert.equal(result.outputs.engineeringAssessment?.status, "PASS");
-  assert.ok(
-    result.outputs.events.every((event) => event.kind !== "bonded-layer-capacity-reached"),
-    "no fabricated bonded-layer failure appears",
-  );
   const finalLayer = result.outputs.steps.at(-1)!.state.bondedLayerState[0]!;
-  assert.equal(finalLayer.analysisMeaning, "minimum-required-static-admissibility");
+  assert.equal(finalLayer.analysisMeaning, "deformable-interface-compatibility");
   assert.equal(finalLayer.interfaces.length, 10);
+  assert.ok(finalLayer.maximumForce !== null);
   for (const item of finalLayer.interfaces) {
-    assert.equal(item.state, "inactive");
-    assert.equal(item.force, 0);
+    assert.equal(typeof item.force, "number");
+    assert.ok(item.force! >= 0);
     assert.equal(item.capacity, finalLayer.tensileCapacity);
   }
 });

@@ -1,7 +1,4 @@
 import type { RigidBlockDeformableInterfaceEvaluation2D } from "../../domain/masonry/rigid-blocks/evaluateDeformableInterface2D.js";
-import type { RigidBlockInterfaceResultant2D } from "../../domain/masonry/rigid-blocks/types.js";
-import { recoverBondedLayerStaticState } from "./bondedLayers.js";
-import { resolveBaseMasonryArchInterfaceLaws } from "./interfaceLaws.js";
 import type {
   ArchContactForceResult,
   ArchDeviceForceResult,
@@ -9,7 +6,6 @@ import type {
   ArchReinforcementStateResult,
   BondedLayerStateResult,
   NormalizedMasonryArchBlockDisplacement,
-  NormalizedMasonryArchModel,
 } from "./types.js";
 import type {
   MasonryArchEquilibriumResidual,
@@ -51,40 +47,6 @@ function thrustPoint(
         x: item.currentMidpoint.x + item.eccentricity * item.currentJointAxis.x,
         y: item.currentMidpoint.y + item.eccentricity * item.currentJointAxis.y,
       };
-}
-
-/**
- * Minimum-required static-admissibility state of the bonded layers for one converged deformable
- * configuration. The deformable interface resultants are assessed against the model's masonry-only
- * limit domain; the recovered per-interface forces keep the lower-bound meaning of the static
- * analyses. Bonded layers exert no force in the deformable equilibrium itself.
- */
-export function recoverBondedLayerStateFromDeformable(
-  model: NormalizedMasonryArchModel,
-  evaluations: readonly RigidBlockDeformableInterfaceEvaluation2D[],
-  tolerance: number,
-): readonly BondedLayerStateResult[] {
-  if (model.bondedLayers.length === 0) return [];
-  const baseLaws = resolveBaseMasonryArchInterfaceLaws(model);
-  const resultants: RigidBlockInterfaceResultant2D[] = evaluations.map((item, index) => ({
-    interfaceId: item.interfaceId,
-    index,
-    normalForce: item.normalForce,
-    shearForce: item.shearForce,
-    moment: item.moment,
-    eccentricity: item.eccentricity,
-    normalizedEccentricity: null,
-    thrustPoint: null,
-    admissibilityMargins: {
-      compression: item.normalForce,
-      intrados: 0,
-      extrados: 0,
-      friction: null,
-      compressionStrength: null,
-      resultantDomain: null,
-    },
-  }));
-  return recoverBondedLayerStaticState(model, baseLaws, resultants, tolerance).bondedLayerState;
 }
 
 export function createMasonryArchPathState(

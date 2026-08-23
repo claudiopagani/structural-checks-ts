@@ -32,7 +32,7 @@ import type {
 
 export type { MasonryArchEventKind } from "./types.js";
 
-export const MASONRY_ARCH_PATH_RESULT_SCHEMA_VERSION = "17.0.0";
+export const MASONRY_ARCH_PATH_RESULT_SCHEMA_VERSION = "18.0.0";
 
 export interface MasonryArchDof {
   readonly blockId: string;
@@ -306,7 +306,7 @@ export interface MasonryArchPathOutputs extends Record<string, unknown> {
      * limit point by itself. Null when the tangent solve failed (numerical diagnostic only).
      */
     readonly tangentLambdaComponentAtTermination: number | null;
-    readonly tangent: "corotational-interface-plus-numerical-reinforcement";
+    readonly tangent: "corotational-interface-plus-numerical-reinforcement-plus-bonded-layer";
     readonly linearSolver:
       | "compact-banded-gaussian-elimination-partial-pivoting"
       | "dense-gaussian-elimination-partial-pivoting"
