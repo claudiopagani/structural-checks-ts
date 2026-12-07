@@ -33,6 +33,10 @@ The link to the previous implementation is severed and it is never consulted at 
   full-path U/P/A numerical and convergence regression file: TypeScript-side tests moved 441 -> 442.
   The JavaScript side and every historical artifact remain frozen.
 
+- Record update: 2026-12-07 — Decision 0019 added a TypeScript reduction module and a focused masonry
+  wall stability test file. The current counts are 540 source files and 444 test files; the
+  JavaScript baseline and historical artifacts remain frozen.
+
 ## Surface counts
 
 | Surface                           | Pinned JavaScript | Current TypeScript |
@@ -43,8 +47,8 @@ The link to the previous implementation is severed and it is never consulted at 
 | ApplicationRegistry entries       |                30 |                 30 |
 | Application catalog entries       |                30 |                 30 |
 | Serialized schema/version symbols |                49 |                 49 |
-| Source files                      |               480 |                538 |
-| Tests                             |               131 |                442 |
+| Source files                      |               480 |                540 |
+| Tests                             |               131 |                444 |
 | Validation campaigns              |                17 |                  0 |
 | Validation files                  |                27 |                  0 |
 | Examples                          |                32 |                  0 |
