@@ -33,8 +33,8 @@ The link to the previous implementation is severed and it is never consulted at 
   full-path U/P/A numerical and convergence regression file: TypeScript-side tests moved 441 -> 442.
   The JavaScript side and every historical artifact remain frozen.
 
-- Record update: 2026-12-07 — Decision 0019 added a TypeScript reduction module and a focused masonry
-  wall stability test file. The current counts are 540 source files and 444 test files; the
+- Record update: 2026-12-07 — Decision 0019 added a TypeScript reduction module and a focused
+  masonry wall stability test file. The current counts are 540 source files and 444 test files; the
   JavaScript baseline and historical artifacts remain frozen.
 
 ## Surface counts
