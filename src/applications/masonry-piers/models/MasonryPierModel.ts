@@ -28,6 +28,7 @@ export interface MasonryPierGeometryInput {
 }
 
 export interface MasonryPierProperties extends JsonObject {
+  fk?: number | null | undefined;
   fm?: number | null | undefined;
   tau0?: number | null | undefined;
   fv0?: number | null | undefined;
@@ -60,6 +61,10 @@ export interface MasonryPierMaterialRecord extends MasonryPierProperties {
 }
 
 export interface MasonryPierActionsInput {
+  axialForceSpecified?: boolean;
+  outOfPlaneActionSpecified?: boolean;
+  inPlaneActionSpecified?: boolean;
+  verticalLoads?: MasonryPierVerticalLoadInput[];
   axialForce?: number;
   N?: number;
   axialForceConvention?: string;
@@ -67,14 +72,52 @@ export interface MasonryPierActionsInput {
   Mv?: number;
   inPlaneMoment?: number;
   ML?: number;
+  inPlaneSectionMoments?: {
+    top: number;
+    bottom: number;
+    outOfPlaneMomentSection: number;
+  } | null;
   outOfPlaneVerticalLoadEccentricity?: number;
   es?: number;
   inPlaneVerticalLoadEccentricity?: number;
   eL?: number;
   el?: number;
+  /** Uniform pressure normal to the wall; positive and negative values give the same envelope. */
+  outOfPlaneUniformPressure?: number | null;
+  /** Height of the supplied maximum out-of-plane moment, measured from the wall base. */
+  outOfPlaneMomentHeight?: number | null;
+  combinationId?: string | null;
+  /** Factor applied to this wall's own characteristic unit weight in the design combination. */
+  selfWeightFactor?: number | null;
+}
+
+export interface MasonryPierVerticalLoadInput {
+  id: string;
+  force: number;
+  outOfPlaneEccentricity: number;
+  inPlaneEccentricity: number;
+}
+
+export type MasonryPierVerticalLoad = MasonryPierVerticalLoadInput;
+
+export interface MasonryPierTransverseWallInput {
+  thickness: number;
+  length: number;
+  /** Distance from the restrained wall to the closest opening jamb, if openings exist. */
+  openingSetback?: number | null;
+}
+
+export interface MasonryPierTransverseRestraintInput {
+  restrainedWallHasOpenings: boolean;
+  effectiveConnections: boolean;
+  walls: [MasonryPierTransverseWallInput, MasonryPierTransverseWallInput];
 }
 
 export interface MasonryPierDesignInput {
+  scope?: "new" | "existing" | null;
+  executionClass?: 1 | 2 | null;
+  elementCategory?: "I" | "II" | null;
+  mortarSpecification?: "performance" | "prescribed" | null;
   gammaM?: number | null;
   gamma?: number | null;
   confidenceFactor?: number | null;
@@ -84,7 +127,7 @@ export interface MasonryPierDesignInput {
   constructionEccentricity?: number | null;
   unitWeight?: number | null;
   w?: number | null;
-  allowExtrapolation?: boolean;
+  transverseRestraint?: MasonryPierTransverseRestraintInput | null;
   reductionTableScheme?: string;
 }
 
@@ -123,21 +166,50 @@ export interface MasonryPierGeometry {
 }
 
 export interface MasonryPierActions {
+  axialForceSpecified: boolean;
+  outOfPlaneActionSpecified: boolean;
+  inPlaneActionSpecified: boolean;
+  verticalLoads: MasonryPierVerticalLoad[];
   axialForce: number;
   axialForceConvention: string;
   outOfPlaneMoment: number;
   inPlaneMoment: number;
+  inPlaneSectionMoments: {
+    top: number;
+    bottom: number;
+    outOfPlaneMomentSection: number;
+  } | null;
   outOfPlaneVerticalLoadEccentricity: number;
   inPlaneVerticalLoadEccentricity: number;
+  outOfPlaneUniformPressure: number | null;
+  outOfPlaneMomentHeight: number | null;
+  combinationId: string | null;
+  selfWeightFactor: number | null;
+}
+
+export interface MasonryPierTransverseWall {
+  thickness: number;
+  length: number;
+  openingSetback: number | null;
+}
+
+export interface MasonryPierTransverseRestraint {
+  restrainedWallHasOpenings: boolean;
+  effectiveConnections: boolean;
+  walls: [MasonryPierTransverseWall, MasonryPierTransverseWall];
 }
 
 export interface MasonryPierDesign {
+  scope: "new" | "existing" | null;
+  executionClass: 1 | 2 | null;
+  elementCategory: "I" | "II" | null;
+  mortarSpecification: "performance" | "prescribed" | null;
   gammaM: number | null;
   confidenceFactor: number | null;
   lateralRestraintFactor: number | null;
   constructionEccentricity: number | null;
   unitWeight: number | null;
-  allowExtrapolation: boolean;
+  transverseRestraint: MasonryPierTransverseRestraint | null;
   reductionTableScheme: string;
 }
 
@@ -237,6 +309,7 @@ function normalizePlainMaterial(material: unknown): unknown {
   const unitResolver = createUnitResolver(units, INTERNAL_UNITS);
   const convertProperties = (properties: MasonryPierProperties = {}): MasonryPierProperties => ({
     ...properties,
+    fk: unitResolver.stress(properties.fk),
     fm: unitResolver.stress(properties.fm),
     tau0: unitResolver.stress(properties.tau0),
     fv0: unitResolver.stress(properties.fv0),
@@ -247,6 +320,7 @@ function normalizePlainMaterial(material: unknown): unknown {
 
   return {
     ...material,
+    fk: unitResolver.stress(material.fk),
     fm: unitResolver.stress(material.fm),
     tau0: unitResolver.stress(material.tau0),
     fv0: unitResolver.stress(material.fv0),
@@ -260,6 +334,11 @@ function normalizePlainMaterial(material: unknown): unknown {
     originalMechanicalProperties: convertProperties(material.originalMechanicalProperties),
     stateOfFactProperties: convertProperties(material.stateOfFactProperties),
     improvedMechanicalProperties: convertProperties(material.improvedMechanicalProperties),
+    properties: convertProperties(material.properties),
+    adjustedProperties:
+      typeof material.adjustedProperties === "function"
+        ? material.adjustedProperties
+        : convertProperties(material.adjustedProperties),
     units: INTERNAL_UNITS,
     metadata: {
       ...materialMetadata,
@@ -323,6 +402,10 @@ export class MasonryPierModel {
       geometry.length ?? geometry.L ?? geometry.b ?? geometry.width,
     );
     const resolvedThickness = unitResolver.length(geometry.thickness ?? geometry.t);
+    const resolvedTransverseWallSpacing = finiteOrNull(
+      geometry.transverseWallSpacing ?? geometry.a,
+      unitResolver.length,
+    );
     const resolvedRigidBottom =
       finiteOrNull(
         idealization.rigidEndZoneBottom ?? idealization.rigidBottom ?? idealization.bottomRigidZone,
@@ -337,6 +420,9 @@ export class MasonryPierModel {
     assertPositive(resolvedHeight, "geometry.height");
     assertPositive(resolvedLength, "geometry.length");
     assertPositive(resolvedThickness, "geometry.thickness");
+    if (resolvedTransverseWallSpacing !== null) {
+      assertPositive(resolvedTransverseWallSpacing, "geometry.transverseWallSpacing");
+    }
     assertNonNegative(resolvedRigidBottom, "idealization.rigidEndZoneBottom");
     assertNonNegative(resolvedRigidTop, "idealization.rigidEndZoneTop");
 
@@ -345,6 +431,119 @@ export class MasonryPierModel {
     }
 
     this.id = id;
+    if ("allowExtrapolation" in design) {
+      throw new Error("NTC 2018 Table 4.5.III does not permit extrapolation.");
+    }
+    if (
+      design.constructionEccentricity != null &&
+      unitResolver.length(design.constructionEccentricity) < resolvedHeight / 200
+    ) {
+      throw new Error("design.constructionEccentricity must be at least geometry.height / 200.");
+    }
+    if (actions.outOfPlaneUniformPressure != null && actions.outOfPlaneMoment != null) {
+      throw new Error(
+        "Provide either actions.outOfPlaneUniformPressure or actions.outOfPlaneMoment, not both.",
+      );
+    }
+    if (actions.outOfPlaneUniformPressure != null && actions.Mv != null) {
+      throw new Error("Provide either actions.outOfPlaneUniformPressure or actions.Mv, not both.");
+    }
+    if (
+      actions.inPlaneSectionMoments != null &&
+      (actions.inPlaneMoment != null || actions.ML != null)
+    ) {
+      throw new Error(
+        "Provide either actions.inPlaneSectionMoments or actions.inPlaneMoment, not both.",
+      );
+    }
+    const verticalLoads = (actions.verticalLoads ?? []).map((load) => ({
+      id: load.id,
+      force: unitResolver.force(load.force),
+      outOfPlaneEccentricity: unitResolver.length(load.outOfPlaneEccentricity),
+      inPlaneEccentricity: unitResolver.length(load.inPlaneEccentricity),
+    }));
+    for (const load of verticalLoads) {
+      if (
+        !load.id ||
+        !Number.isFinite(load.force) ||
+        !Number.isFinite(load.outOfPlaneEccentricity) ||
+        !Number.isFinite(load.inPlaneEccentricity)
+      ) {
+        throw new Error(
+          "Each actions.verticalLoads entry requires an id, force and two finite eccentricities.",
+        );
+      }
+    }
+    const verticalLoadForce = verticalLoads.reduce((sum, load) => sum + load.force, 0);
+    if (
+      verticalLoads.length > 0 &&
+      (verticalLoadForce <= 0 ||
+        (actions.axialForceConvention != null &&
+          actions.axialForceConvention !== "compression-positive"))
+    ) {
+      throw new Error(
+        "actions.verticalLoads requires a positive compression resultant and compression-positive forces.",
+      );
+    }
+    const verticalOutOfPlaneMoment = verticalLoads.reduce(
+      (sum, load) => sum + load.force * load.outOfPlaneEccentricity,
+      0,
+    );
+    const verticalInPlaneMoment = verticalLoads.reduce(
+      (sum, load) => sum + load.force * load.inPlaneEccentricity,
+      0,
+    );
+    if (verticalLoads.length > 0) {
+      const aggregateForce = actions.axialForce ?? actions.N;
+      const aggregateOutOfPlaneEccentricity =
+        actions.outOfPlaneVerticalLoadEccentricity ?? actions.es;
+      const aggregateInPlaneEccentricity =
+        actions.inPlaneVerticalLoadEccentricity ?? actions.eL ?? actions.el;
+      if (
+        (aggregateForce != null &&
+          Math.abs(unitResolver.force(aggregateForce) - verticalLoadForce) > 1e-8) ||
+        (aggregateOutOfPlaneEccentricity != null &&
+          Math.abs(
+            unitResolver.length(aggregateOutOfPlaneEccentricity) -
+              verticalOutOfPlaneMoment / verticalLoadForce,
+          ) > 1e-8) ||
+        (aggregateInPlaneEccentricity != null &&
+          Math.abs(
+            unitResolver.length(aggregateInPlaneEccentricity) -
+              verticalInPlaneMoment / verticalLoadForce,
+          ) > 1e-8)
+      ) {
+        throw new Error("Aggregate actions must match the supplied vertical-load components.");
+      }
+    }
+    const momentHeight = finiteOrNull(actions.outOfPlaneMomentHeight, unitResolver.length);
+    if (momentHeight !== null && (momentHeight < 0 || momentHeight > resolvedHeight)) {
+      throw new Error("actions.outOfPlaneMomentHeight must be within the wall height.");
+    }
+    const transverseRestraint = design.transverseRestraint;
+    if (transverseRestraint != null) {
+      if (
+        typeof transverseRestraint.restrainedWallHasOpenings !== "boolean" ||
+        typeof transverseRestraint.effectiveConnections !== "boolean" ||
+        !Array.isArray(transverseRestraint.walls) ||
+        transverseRestraint.walls.length !== 2
+      ) {
+        throw new Error(
+          "design.transverseRestraint requires two wall records and explicit opening and connection evidence.",
+        );
+      }
+    }
+    const convertedTransverseWalls = transverseRestraint?.walls.map((wall) => {
+      const thickness = unitResolver.length(wall.thickness);
+      const length = unitResolver.length(wall.length);
+      const openingSetback = finiteOrNull(wall.openingSetback, unitResolver.length);
+      assertPositive(thickness, "design.transverseRestraint.walls.thickness");
+      assertPositive(length, "design.transverseRestraint.walls.length");
+      if (openingSetback !== null) {
+        assertNonNegative(openingSetback, "design.transverseRestraint.walls.openingSetback");
+      }
+      return { thickness, length, openingSetback };
+    }) as [MasonryPierTransverseWall, MasonryPierTransverseWall] | undefined;
     this.units = INTERNAL_UNITS;
     this.geometry = {
       baseX: unitResolver.length(geometry.baseX ?? geometry.x ?? 0),
@@ -352,31 +551,90 @@ export class MasonryPierModel {
       height: resolvedHeight,
       length: resolvedLength,
       thickness: resolvedThickness,
-      transverseWallSpacing: finiteOrNull(
-        geometry.transverseWallSpacing ?? geometry.a,
-        unitResolver.length,
-      ),
+      transverseWallSpacing: resolvedTransverseWallSpacing,
     };
     this.material = normalizePlainMaterial(material);
     this.actions = {
-      axialForce: unitResolver.force(actions.axialForce ?? actions.N ?? 0),
+      axialForceSpecified:
+        actions.axialForceSpecified !== false &&
+        (verticalLoads.length > 0 || actions.axialForce != null || actions.N != null),
+      outOfPlaneActionSpecified:
+        actions.outOfPlaneActionSpecified !== false &&
+        (actions.outOfPlaneUniformPressure != null ||
+          actions.outOfPlaneMoment != null ||
+          actions.Mv != null),
+      inPlaneActionSpecified:
+        actions.inPlaneActionSpecified !== false &&
+        (actions.inPlaneSectionMoments != null ||
+          actions.inPlaneMoment != null ||
+          actions.ML != null),
+      verticalLoads,
+      axialForce:
+        verticalLoads.length > 0
+          ? verticalLoadForce
+          : unitResolver.force(actions.axialForce ?? actions.N ?? 0),
       axialForceConvention: normalizeAxialForceConvention(actions.axialForceConvention),
       outOfPlaneMoment: unitResolver.moment(actions.outOfPlaneMoment ?? actions.Mv ?? 0),
       inPlaneMoment: unitResolver.moment(actions.inPlaneMoment ?? actions.ML ?? 0),
-      outOfPlaneVerticalLoadEccentricity: unitResolver.length(
-        actions.outOfPlaneVerticalLoadEccentricity ?? actions.es ?? 0,
+      inPlaneSectionMoments:
+        actions.inPlaneSectionMoments == null
+          ? null
+          : {
+              top: unitResolver.moment(actions.inPlaneSectionMoments.top),
+              bottom: unitResolver.moment(actions.inPlaneSectionMoments.bottom),
+              outOfPlaneMomentSection: unitResolver.moment(
+                actions.inPlaneSectionMoments.outOfPlaneMomentSection,
+              ),
+            },
+      outOfPlaneVerticalLoadEccentricity:
+        verticalLoads.length > 0
+          ? verticalOutOfPlaneMoment / verticalLoadForce
+          : unitResolver.length(actions.outOfPlaneVerticalLoadEccentricity ?? actions.es ?? 0),
+      inPlaneVerticalLoadEccentricity:
+        verticalLoads.length > 0
+          ? verticalInPlaneMoment / verticalLoadForce
+          : unitResolver.length(
+              actions.inPlaneVerticalLoadEccentricity ?? actions.eL ?? actions.el ?? 0,
+            ),
+      outOfPlaneUniformPressure: finiteOrNull(
+        actions.outOfPlaneUniformPressure,
+        unitResolver.areaLoad,
       ),
-      inPlaneVerticalLoadEccentricity: unitResolver.length(
-        actions.inPlaneVerticalLoadEccentricity ?? actions.eL ?? actions.el ?? 0,
-      ),
+      outOfPlaneMomentHeight: momentHeight,
+      combinationId: actions.combinationId ?? null,
+      selfWeightFactor: actions.selfWeightFactor ?? null,
     };
+    for (const value of [
+      this.actions.axialForce,
+      this.actions.outOfPlaneMoment,
+      this.actions.inPlaneMoment,
+      this.actions.outOfPlaneVerticalLoadEccentricity,
+      this.actions.inPlaneVerticalLoadEccentricity,
+      this.actions.outOfPlaneUniformPressure ?? 0,
+      ...Object.values(this.actions.inPlaneSectionMoments ?? {}),
+    ]) {
+      if (!Number.isFinite(value)) {
+        throw new Error("MasonryPierModel actions must be finite numbers.");
+      }
+    }
     this.design = {
+      scope: design.scope ?? null,
+      executionClass: design.executionClass ?? null,
+      elementCategory: design.elementCategory ?? null,
+      mortarSpecification: design.mortarSpecification ?? null,
       gammaM: design.gammaM ?? design.gamma ?? null,
       confidenceFactor: design.confidenceFactor ?? design.FC ?? null,
       lateralRestraintFactor: design.lateralRestraintFactor ?? design.rho ?? null,
       constructionEccentricity: finiteOrNull(design.constructionEccentricity, unitResolver.length),
       unitWeight: finiteOrNull(design.unitWeight ?? design.w, unitResolver.volumeLoad),
-      allowExtrapolation: Boolean(design.allowExtrapolation),
+      transverseRestraint:
+        transverseRestraint == null || convertedTransverseWalls == null
+          ? null
+          : {
+              restrainedWallHasOpenings: transverseRestraint.restrainedWallHasOpenings,
+              effectiveConnections: transverseRestraint.effectiveConnections,
+              walls: convertedTransverseWalls,
+            },
       reductionTableScheme: normalizeReductionTableScheme(design.reductionTableScheme),
     };
     this.idealization = {
@@ -437,6 +695,7 @@ export class MasonryPierModel {
     const adjustedProperties =
       typeof adjustedValue === "function" ? adjustedValue() : adjustedValue;
     const aliases: Record<string, readonly string[]> = {
+      fk: ["fk"],
       fm: ["fm"],
       tau0: ["tau0"],
       fv0: ["fv0"],
@@ -488,12 +747,23 @@ export class MasonryPierModel {
   }
 
   public resolvedLateralRestraintFactor(): number {
-    if (isFiniteNumber(this.design.lateralRestraintFactor)) {
-      return this.design.lateralRestraintFactor;
-    }
-
     const spacing = this.geometry.transverseWallSpacing;
-    if (!isFiniteNumber(spacing) || spacing <= 0) return 1;
+    const restraint = this.design.transverseRestraint;
+    if (
+      !isFiniteNumber(spacing) ||
+      spacing <= 0 ||
+      restraint == null ||
+      restraint.restrainedWallHasOpenings ||
+      !restraint.effectiveConnections ||
+      restraint.walls.some(
+        (wall) =>
+          wall.thickness < 200 ||
+          wall.length + this.geometry.thickness / 2 < this.geometry.height / 5 ||
+          (wall.openingSetback !== null && wall.openingSetback < this.geometry.height / 5),
+      )
+    ) {
+      return 1;
+    }
 
     const ratio = this.geometry.height / spacing;
     if (ratio <= 0.5) return 1;
@@ -538,7 +808,14 @@ export class MasonryPierModel {
       units: { ...this.units },
       geometry: { ...this.geometry },
       material: serializedMaterial,
-      actions: { ...this.actions },
+      actions: {
+        ...this.actions,
+        verticalLoads: this.actions.verticalLoads.map((load) => ({ ...load })),
+        inPlaneSectionMoments:
+          this.actions.inPlaneSectionMoments == null
+            ? null
+            : { ...this.actions.inPlaneSectionMoments },
+      },
       design: { ...this.design },
       idealization: { ...this.idealization },
       metadata: { ...this.metadata },

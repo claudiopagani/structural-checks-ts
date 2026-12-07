@@ -65,6 +65,77 @@ function outsideCorpusReference({
   });
 }
 
+// Reference provenance for this new work. This revision is evidence, not a required checkout pin.
+const MASONRY_WALL_REFERENCE_CORPUS = Object.freeze({
+  ...NTC2018_NORMATIVE_CORPUS,
+  corpusRevision: "6bcac550ccd814f3c629f6ade13de3f2e78151fb",
+  schemaVersion: "2.0.0-alpha.3",
+});
+
+function masonryWallReference({
+  documentId = "ntc2018",
+  unitId,
+  assetIds = [],
+  citation,
+}: {
+  documentId?: string;
+  unitId: string;
+  assetIds?: string[];
+  citation: string;
+}) {
+  return createNormativeReference({
+    ...MASONRY_WALL_REFERENCE_CORPUS,
+    documentId,
+    unitId,
+    assetIds,
+    relation: NORMATIVE_REFERENCE_RELATIONS.IMPLEMENTS,
+    citation,
+    href: viewerHref(unitId),
+  });
+}
+
+export const NTC2018_MASONRY_WALL_STABILITY_REFERENCES = Object.freeze({
+  slenderness: masonryWallReference({
+    unitId: "urn:structural-codes:it:unit:ntc2018:4.5.4",
+    assetIds: ["urn:structural-codes:it:asset:formula:ntc2018:4.5.1"],
+    citation: "NTC 2018 § 4.5.4, formula [4.5.1]",
+  }),
+  designStrength: masonryWallReference({
+    unitId: "urn:structural-codes:it:unit:ntc2018:4.5.6.1",
+    assetIds: [
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.2",
+      "urn:structural-codes:it:asset:table:ntc2018:4.5.ii",
+    ],
+    citation: "NTC 2018 § 4.5.6.1, formula [4.5.2] and Table 4.5.II",
+  }),
+  transverseReduction: masonryWallReference({
+    unitId: "urn:structural-codes:it:unit:ntc2018:4.5.6.2",
+    assetIds: [
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.4",
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.5",
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.6",
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.7",
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.8",
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.9",
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.10",
+      "urn:structural-codes:it:asset:formula:ntc2018:4.5.11",
+      "urn:structural-codes:it:asset:table:ntc2018:4.5.iii",
+      "urn:structural-codes:it:asset:table:ntc2018:4.5.iv",
+    ],
+    citation: "NTC 2018 § 4.5.6.2, formulas [4.5.4]–[4.5.11] and Tables 4.5.III–IV",
+  }),
+  longitudinalReduction: masonryWallReference({
+    documentId: "circ2019",
+    unitId: "urn:structural-codes:it:unit:circ2019:c4.5.6.2",
+    citation: "Circolare 2019 § C4.5.6.2",
+  }),
+  existingMasonryScope: masonryWallReference({
+    documentId: "circ2019",
+    unitId: "urn:structural-codes:it:unit:circ2019:c8.7.1.1",
+    citation: "Circolare 2019 § C8.7.1.1",
+  }),
+});
+
 export const NTC2018_RC_CHAPTER_4_REFERENCES = Object.freeze({
   concreteDesignCompression: resolvedReference({
     unitId: "urn:structural-codes:it:unit:ntc2018:4.1.2.1.1.1",

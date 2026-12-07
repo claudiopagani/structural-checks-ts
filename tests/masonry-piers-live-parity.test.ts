@@ -155,27 +155,16 @@ async function loadModules(): Promise<readonly [ModuleRuntime, ModuleRuntime]> {
   return [sourceModule, typescriptModule];
 }
 
-void test("masonry-pier models, verifications, analyses and idealizations match the pinned JavaScript implementation", async () => {
+void test("unchanged masonry-pier geometry, frame idealization and bilinear analysis retain historical parity", async () => {
   const [sourceModule, typescriptModule] = await loadModules();
   const sourceModel = new sourceModule.MasonryPierModel(createVerticalOptions());
   const typescriptModel = new typescriptModule.MasonryPierModel(createVerticalOptions());
-  assertExact(typescriptModel.toJSON(), sourceModel.toJSON());
   assert.equal(typescriptModel.grossArea(), sourceModel.grossArea());
   assert.equal(typescriptModel.inPlaneInertia(), sourceModel.inPlaneInertia());
   assertExact(
     typescriptModel.resolvedEquivalentFrameRigidities(),
     sourceModel.resolvedEquivalentFrameRigidities(),
   );
-
-  const sourceVertical = new sourceModule.MasonryPierVerticalVerification({
-    code: "NTC2018",
-    metadata: { label: "verifica γ" },
-  }).verify({ model: sourceModel });
-  const typescriptVertical = new typescriptModule.MasonryPierVerticalVerification({
-    code: "NTC2018",
-    metadata: { label: "verifica γ" },
-  }).verify({ model: typescriptModel });
-  assertExact(typescriptVertical.toJSON(), sourceVertical.toJSON());
 
   const sourceBuilder = new sourceModule.MasonryPierEquivalentFrameBuilder().build({
     model: sourceModel,
@@ -185,12 +174,6 @@ void test("masonry-pier models, verifications, analyses and idealizations match 
   });
   assertExact(typescriptBuilder.snapshot, sourceBuilder.snapshot);
 
-  const sourceApplication = new sourceModule.MasonryPierApplication().run({ model: sourceModel });
-  const typescriptApplication = new typescriptModule.MasonryPierApplication().run({
-    model: typescriptModel,
-  });
-  assertExact(typescriptApplication.toJSON(), sourceApplication.toJSON());
-
   const sourceNormativeModel = new sourceModule.NTC2018MasonryPierModel(createNormativeOptions());
   const typescriptNormativeModel = new typescriptModule.NTC2018MasonryPierModel(
     createNormativeOptions(),
@@ -199,7 +182,6 @@ void test("masonry-pier models, verifications, analyses and idealizations match 
     typescriptNormativeModel.resolvedNormativeMaterial(),
     sourceNormativeModel.resolvedNormativeMaterial(),
   );
-  assertExact(typescriptNormativeModel.toJSON(), sourceNormativeModel.toJSON());
   const sourceAnalysis = new sourceModule.NTC2018MasonryPierAnalysis().analyze({
     model: sourceNormativeModel,
   });
@@ -237,24 +219,6 @@ void test("masonry-pier models, verifications, analyses and idealizations match 
           ...createVerticalOptions(),
           id: "unsupported-convention",
           actions: { axialForceConvention: "tension-positive" },
-        }),
-    ],
-    [
-      (moduleValue) =>
-        new moduleValue.MasonryPierVerticalVerification().verify({
-          model: new moduleValue.MasonryPierModel({
-            ...createVerticalOptions(),
-            id: "missing-gamma",
-            design: {},
-          }),
-        }),
-      (moduleValue) =>
-        new moduleValue.MasonryPierVerticalVerification().verify({
-          model: new moduleValue.MasonryPierModel({
-            ...createVerticalOptions(),
-            id: "missing-gamma",
-            design: {},
-          }),
         }),
     ],
     [

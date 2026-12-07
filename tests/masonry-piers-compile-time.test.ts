@@ -20,8 +20,8 @@ const modelOptions: MasonryPierModelOptions = {
   units,
   geometry: { height: 3000, length: 1000, thickness: 300 },
   material: { units, fm: 6, E: 1800, G: 600, w: 0.000018 },
-  actions: { axialForce: 200000 },
-  design: { gammaM: 2, confidenceFactor: 1.2 },
+  actions: { axialForce: 200000, selfWeightFactor: 1, outOfPlaneMoment: 0, inPlaneMoment: 0 },
+  design: { scope: "existing", gammaM: 2, confidenceFactor: 1.2 },
 };
 
 const normativeOptions: NTC2018MasonryPierModelOptions = {

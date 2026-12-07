@@ -2,17 +2,13 @@ import { VerificationResult } from "../../../core/results/VerificationResult.js"
 import { governingCheck, round, utilizationCheck } from "../../../core/results/checkUtils.js";
 import { RESULT_STATUS } from "../../../core/results/resultStatus.js";
 import type { VerificationCheck } from "../../../core/results/VerificationResult.js";
+import { withNormativeReferences } from "../../../norms/normativeReference.js";
+import {
+  ntc2018MasonryGammaM,
+  ntc2018MasonryWallPhi,
+} from "../../../norms/ntc2018/masonry/ntc2018MasonryWallReduction.js";
+import { NTC2018_MASONRY_WALL_STABILITY_REFERENCES } from "../../../norms/ntc2018/normativeReferences.js";
 import { MasonryPierModel } from "../models/MasonryPierModel.js";
-
-const PHI_ECCENTRICITY_VALUES = [0, 0.5, 1.0, 1.5, 2.0];
-const PHI_SLENDERNESS_VALUES = [0, 5, 10, 15, 20];
-const PHI_TABLE: ReadonlyArray<ReadonlyArray<number | null>> = [
-  [1.0, 0.74, 0.59, 0.44, 0.33],
-  [0.97, 0.71, 0.55, 0.39, 0.27],
-  [0.86, 0.61, 0.45, 0.27, 0.16],
-  [0.69, 0.48, 0.32, 0.17, null],
-  [0.53, 0.36, 0.23, null, null],
-];
 
 interface MasonryPierVerticalVerificationOptions {
   code?: string;
@@ -23,28 +19,15 @@ interface MasonryPierVerticalVerificationInput {
   model?: MasonryPierModel | ConstructorParameters<typeof MasonryPierModel>[0] | null;
 }
 
-interface FiniteCheckInput {
-  id: string;
-  description: string;
-  demand: number;
-  capacity: number;
-  metadata?: Record<string, unknown>;
-}
-
-type MasonryPierCheck = VerificationCheck & {
-  id: string;
-  demand: number | null;
-  capacity: number | null;
-  utilizationRatio: number | null;
-};
-
-interface Interval {
-  lowerIndex: number;
-  upperIndex: number;
-}
-
-function isFiniteNumber(value: number | null): value is number {
-  return Number.isFinite(value);
+interface Section {
+  id: "top" | "bottom" | "maximum-out-of-plane-moment";
+  heightFromBase: number;
+  axialForce: number;
+  eccentricityOutOfPlane: number;
+  eccentricityInPlane: number;
+  phi: number | null;
+  phiL: number | null;
+  axialResistance: number | null;
 }
 
 function resolveModel(
@@ -53,116 +36,26 @@ function resolveModel(
   return input instanceof MasonryPierModel ? input : new MasonryPierModel(input);
 }
 
-function finiteCheck({
-  id,
-  description,
-  demand,
-  capacity,
-  metadata = {},
-}: FiniteCheckInput): MasonryPierCheck {
-  const utilizationRatio =
-    Number.isFinite(capacity) && capacity > 0 ? Math.abs(demand) / capacity : null;
+function isPositiveFinite(value: number | null): value is number {
+  return value !== null && Number.isFinite(value) && value > 0;
+}
+
+function applicabilityCheck(id: string, demand: number, capacity: number): VerificationCheck {
   return {
     id,
-    description,
-    demand: round(Math.abs(demand)),
+    description: id,
+    demand: round(demand),
     capacity: round(capacity),
-    utilizationRatio: round(utilizationRatio),
-    ok:
-      typeof utilizationRatio === "number" &&
-      Number.isFinite(utilizationRatio) &&
-      utilizationRatio <= 1,
-    metadata,
+    utilizationRatio: round(demand / capacity),
+    ok: demand <= capacity,
   };
 }
 
-function locateInterval(
-  values: readonly number[],
-  target: number,
-  { allowExtrapolation = false }: { allowExtrapolation?: boolean } = {},
-): Interval | null {
-  if (!Number.isFinite(target)) return null;
-  const first = values[0];
-  const last = values[values.length - 1];
-  if (first === undefined || last === undefined) return null;
-
-  if (target < first || target > last) {
-    if (!allowExtrapolation) return null;
-    if (target < first) return { lowerIndex: 0, upperIndex: 1 };
-    return { lowerIndex: values.length - 2, upperIndex: values.length - 1 };
-  }
-  for (let index = 0; index < values.length - 1; index += 1) {
-    const lower = values[index];
-    const upper = values[index + 1];
-    if (lower === undefined || upper === undefined) continue;
-    if (target >= lower && target <= upper) {
-      return { lowerIndex: index, upperIndex: index + 1 };
-    }
-  }
-  return { lowerIndex: values.length - 2, upperIndex: values.length - 1 };
-}
-
-function interpolate1D(
-  xValues: readonly number[],
-  yValues: ReadonlyArray<number | null>,
-  x: number,
-  { allowExtrapolation = false }: { allowExtrapolation?: boolean } = {},
-): number | null {
-  const interval = locateInterval(xValues, x, { allowExtrapolation });
-  if (!interval) return null;
-  const x1 = xValues[interval.lowerIndex];
-  const x2 = xValues[interval.upperIndex];
-  if (x1 === undefined || x2 === undefined) return null;
-  const y1 = yValues[interval.lowerIndex];
-  const y2 = yValues[interval.upperIndex];
-  if (
-    typeof y1 !== "number" ||
-    !Number.isFinite(y1) ||
-    typeof y2 !== "number" ||
-    !Number.isFinite(y2)
-  ) {
-    return null;
-  }
-  if (Math.abs(x2 - x1) <= 1e-12) return y1;
-  const t = (x - x1) / (x2 - x1);
-  return y1 + t * (y2 - y1);
-}
-
-function interpolatePhi(
-  lambda: number,
-  m: number,
-  { allowExtrapolation = false }: { allowExtrapolation?: boolean } = {},
-): number | null {
-  const lambdaInterval = locateInterval(PHI_SLENDERNESS_VALUES, lambda, {
-    allowExtrapolation,
-  });
-  if (!lambdaInterval) return null;
-  const lambda1 = PHI_SLENDERNESS_VALUES[lambdaInterval.lowerIndex];
-  const lambda2 = PHI_SLENDERNESS_VALUES[lambdaInterval.upperIndex];
-  const row1 = PHI_TABLE[lambdaInterval.lowerIndex];
-  const row2 = PHI_TABLE[lambdaInterval.upperIndex];
-  if (lambda1 === undefined || lambda2 === undefined || row1 === undefined || row2 === undefined) {
-    return null;
-  }
-  const phiAtLambda1 = interpolate1D(PHI_ECCENTRICITY_VALUES, row1, m, {
-    allowExtrapolation,
-  });
-  const phiAtLambda2 = interpolate1D(PHI_ECCENTRICITY_VALUES, row2, m, {
-    allowExtrapolation,
-  });
-  if (
-    typeof phiAtLambda1 !== "number" ||
-    !Number.isFinite(phiAtLambda1) ||
-    typeof phiAtLambda2 !== "number" ||
-    !Number.isFinite(phiAtLambda2)
-  ) {
-    return null;
-  }
-  if (Math.abs(lambda2 - lambda1) <= 1e-12) return phiAtLambda1;
-  const t = (lambda - lambda1) / (lambda2 - lambda1);
-  return phiAtLambda1 + t * (phiAtLambda2 - phiAtLambda1);
-}
-
+/**
+ * NTC 2018 § 4.5.6.2 compression and out-of-plane stability check for a hinged wall.
+ * One model represents one already factored action combination. In-plane bending is
+ * included through the conventional longitudinal reduction of Circolare 2019 § C4.5.6.2.
+ */
 export class MasonryPierVerticalVerification {
   public code: string;
   public metadata: Record<string, unknown>;
@@ -176,226 +69,325 @@ export class MasonryPierVerticalVerification {
   }
 
   public verify({ model }: MasonryPierVerticalVerificationInput = {}): VerificationResult {
-    const resolvedModel = resolveModel(model ?? {});
-    const warnings: string[] = [];
-    const assumptions = [
-      "Vertical masonry-pier verification is solved from known section resultants; no standalone FEM analysis is required because no transverse distributed load is assumed along the member axis.",
-      "Phi reduction factors are interpolated linearly from the articulated-wall tabulated values of NTC 2018 / Circolare 2019, with no extrapolation unless explicitly enabled.",
-      "The in-plane reduction factor is evaluated with lambda = 0 and m = 6 e/L, consistently with the legacy workflow used in the reference MATLAB routine.",
-    ];
-    const gammaM = resolvedModel.resolvedGammaM();
-    if (typeof gammaM !== "number" || !Number.isFinite(gammaM) || gammaM <= 0) {
-      throw new Error(
-        "MasonryPierVerticalVerification requires a positive design.gammaM (or material metadata gammaM).",
-      );
-    }
-    const fm = resolvedModel.resolveMaterialProperty("fm");
-    if (typeof fm !== "number" || !Number.isFinite(fm) || fm <= 0) {
-      throw new Error(
-        "MasonryPierVerticalVerification requires a masonry material with finite compressive strength fm.",
-      );
-    }
-    const compressionForce = resolvedModel.compressiveAxialForce();
-    if (!Number.isFinite(compressionForce) || compressionForce <= 0) {
-      return new VerificationResult({
-        applicationId: "masonry-piers",
-        status: RESULT_STATUS.NOT_VERIFIED,
-        summary:
-          "Masonry pier vertical verification could not be completed because the axial load is not compressive for the selected sign convention.",
-        warnings: [
-          "The current simplified masonry-pier compression workflow requires a strictly positive compressive axial force.",
-        ],
-        metadata: { code: this.code, modelId: resolvedModel.id, ...this.metadata },
-      });
-    }
-    const rho = resolvedModel.resolvedLateralRestraintFactor();
-    const h0 = rho * resolvedModel.geometry.height;
-    const ea = resolvedModel.resolvedConstructionEccentricity();
-    const ev = resolvedModel.actions.outOfPlaneMoment / compressionForce;
-    const eLFromMoment = resolvedModel.actions.inPlaneMoment / compressionForce;
-    const e1 = Math.abs(resolvedModel.actions.outOfPlaneVerticalLoadEccentricity) + ea;
-    const e2 = e1 / 2 + Math.abs(ev);
-    const eL =
-      Math.abs(resolvedModel.actions.inPlaneVerticalLoadEccentricity) + Math.abs(eLFromMoment);
-    const thickness = resolvedModel.geometry.thickness;
-    const length = resolvedModel.geometry.length;
-    const m1 = (6 * e1) / thickness;
-    const m2 = (6 * e2) / thickness;
-    const mL = (6 * eL) / length;
-    const lambda = h0 / thickness;
-    const phi1 = interpolatePhi(lambda, m1, {
-      allowExtrapolation: resolvedModel.design.allowExtrapolation,
-    });
-    const phi2 = interpolatePhi(lambda, m2, {
-      allowExtrapolation: resolvedModel.design.allowExtrapolation,
-    });
-    const phiL = interpolatePhi(0, mL, {
-      allowExtrapolation: resolvedModel.design.allowExtrapolation,
-    });
-    const confidenceFactor = resolvedModel.resolvedConfidenceFactor();
-    const fd = fm / gammaM / confidenceFactor;
-    const unitWeight = resolvedModel.resolvedUnitWeight();
-    const selfWeight =
-      typeof unitWeight === "number" && Number.isFinite(unitWeight) && unitWeight > 0
-        ? unitWeight * resolvedModel.geometry.length * resolvedModel.geometry.height * thickness
-        : 0;
-    if (typeof unitWeight !== "number" || !Number.isFinite(unitWeight) || unitWeight <= 0) {
-      warnings.push(
-        "Self-weight was set to zero because no finite masonry unit weight w was available on the model or material.",
-      );
-    }
-    const preliminaryChecks: MasonryPierCheck[] = [
-      finiteCheck({
-        id: "masonry-pier-slenderness",
-        description: "Conventional slenderness limit lambda <= 20",
-        demand: lambda,
-        capacity: 20,
-        metadata: { lambda },
-      }),
-      finiteCheck({
-        id: "masonry-pier-eccentricity-out-of-plane-1",
-        description: "Out-of-plane eccentricity limit e1 <= t / 3",
-        demand: e1,
-        capacity: thickness / 3,
-        metadata: { e1, thickness },
-      }),
-      finiteCheck({
-        id: "masonry-pier-eccentricity-out-of-plane-2",
-        description: "Out-of-plane eccentricity limit e2 <= t / 3",
-        demand: e2,
-        capacity: thickness / 3,
-        metadata: { e2, thickness },
-      }),
-      finiteCheck({
-        id: "masonry-pier-eccentricity-in-plane",
-        description: "In-plane eccentricity limit eL <= L / 3",
-        demand: eL,
-        capacity: length / 3,
-        metadata: { eL, length },
-      }),
-    ];
-    if (!isFiniteNumber(phi1) || !isFiniteNumber(phi2) || !isFiniteNumber(phiL)) {
-      warnings.push(
-        "At least one Phi reduction factor could not be evaluated because lambda or m falls outside the tabulated admissible domain, or the corresponding cell is not defined.",
-      );
-    }
-    const checks: MasonryPierCheck[] = [...preliminaryChecks];
-    if (isFiniteNumber(phi1) && isFiniteNumber(phiL)) {
-      const nEd1 = compressionForce + selfWeight;
-      const fdrid1 = phi1 * phiL * fd;
-      const nRd1 = fdrid1 * length * thickness;
-      checks.push(
-        utilizationCheck({
-          id: "masonry-pier-compression-stage-1",
-          description: "Vertical compression verification with full self-weight contribution",
-          demand: nEd1,
-          capacity: nRd1,
-          metadata: {
-            fd: round(fd),
-            fdrid: round(fdrid1),
-            phi: round(phi1),
-            phiL: round(phiL),
-            selfWeight: round(selfWeight),
-            stage: 1,
-          },
-        }),
-      );
-    }
-    if (isFiniteNumber(phi2) && isFiniteNumber(phiL)) {
-      const nEd2 = compressionForce + selfWeight / 2;
-      const fdrid2 = phi2 * phiL * fd;
-      const nRd2 = fdrid2 * length * thickness;
-      checks.push(
-        utilizationCheck({
-          id: "masonry-pier-compression-stage-2",
-          description: "Vertical compression verification with half self-weight contribution",
-          demand: nEd2,
-          capacity: nRd2,
-          metadata: {
-            fd: round(fd),
-            fdrid: round(fdrid2),
-            phi: round(phi2),
-            phiL: round(phiL),
-            selfWeight: round(selfWeight),
-            stage: 2,
-          },
-        }),
-      );
-    }
-    const governing = governingCheck(checks);
-    const hasCompressionCheck = checks.some(
-      (check) =>
-        check.id === "masonry-pier-compression-stage-1" ||
-        check.id === "masonry-pier-compression-stage-2",
+    const resolved = resolveModel(model ?? {});
+    const metadata = withNormativeReferences(
+      {
+        ...this.metadata,
+        code: this.code,
+        modelId: resolved.id,
+        schemaVersion: "2.0.0",
+        normativeConformityClaimed: false,
+        reductionTableScheme: resolved.design.reductionTableScheme,
+      },
+      Object.values(NTC2018_MASONRY_WALL_STABILITY_REFERENCES),
     );
+    const assumptions = [
+      "One model is one design action combination; supplied forces and moments are already factored.",
+      "The wall is hinged at its floor levels for the simplified NTC 2018 method.",
+      "The bottom-section transverse eccentricity is the minimum construction eccentricity under Circolare 2019 § C4.5.6.2.",
+    ];
+    const warnings: string[] = [];
+    const unavailable = (
+      status: typeof RESULT_STATUS.NOT_ANALYZED | typeof RESULT_STATUS.NOT_SUPPORTED,
+      reason: string,
+      checks: VerificationCheck[] = [],
+      outputs: Record<string, unknown> = {},
+    ): VerificationResult =>
+      new VerificationResult({
+        applicationId: "masonry-piers",
+        status,
+        summary: reason,
+        checks,
+        outputs,
+        warnings: [...warnings, reason],
+        assumptions,
+        metadata,
+      });
+
+    const { geometry, actions, design } = resolved;
+    if (design.scope !== "new" && design.scope !== "existing") {
+      return unavailable("not-analyzed", "design.scope must identify new or existing masonry.");
+    }
+    if (
+      !actions.axialForceSpecified ||
+      !actions.outOfPlaneActionSpecified ||
+      !actions.inPlaneActionSpecified
+    ) {
+      return unavailable(
+        "not-analyzed",
+        "Axial, out-of-plane and in-plane design actions must each be supplied explicitly, including zero actions.",
+      );
+    }
+    if (actions.axialForceConvention === "absolute") {
+      return unavailable(
+        "not-supported",
+        "An absolute axial-force convention cannot establish compression for a design verification.",
+      );
+    }
+    const axialTop = resolved.compressiveAxialForce();
+    if (!isPositiveFinite(axialTop)) {
+      return unavailable(
+        "not-supported",
+        "The simplified compression check requires positive compressive axial force at the wall top.",
+      );
+    }
+    const gammaSelectionCount = [
+      design.executionClass,
+      design.elementCategory,
+      design.mortarSpecification,
+    ].filter((value) => value !== null).length;
+    if (gammaSelectionCount > 0 && gammaSelectionCount < 3) {
+      return unavailable(
+        "not-analyzed",
+        "Table 4.5.II selection requires execution class, unit category and mortar specification together.",
+      );
+    }
+    const gammaFromTable =
+      design.executionClass !== null &&
+      design.elementCategory !== null &&
+      design.mortarSpecification !== null
+        ? ntc2018MasonryGammaM(
+            design.executionClass,
+            design.elementCategory,
+            design.mortarSpecification,
+          )
+        : null;
+    const assignedGamma = resolved.resolvedGammaM();
+    const gammaM = assignedGamma ?? gammaFromTable;
+    const confidenceFactor = resolved.resolvedConfidenceFactor();
+    if (!isPositiveFinite(gammaM) || !isPositiveFinite(confidenceFactor)) {
+      return unavailable(
+        "not-analyzed",
+        "A positive partial factor and confidence factor are required.",
+      );
+    }
+    if (
+      ![2, 2.2, 2.5, 2.7, 3].includes(gammaM) ||
+      (gammaFromTable !== null && Math.abs(gammaM - gammaFromTable) > 1e-10)
+    ) {
+      return unavailable(
+        "not-supported",
+        "The partial material factor is inconsistent with NTC 2018 Table 4.5.II.",
+      );
+    }
+    if (design.scope === "new" && confidenceFactor !== 1) {
+      return unavailable(
+        "not-supported",
+        "New masonry uses characteristic strength without an existing-building confidence factor.",
+      );
+    }
+    if (
+      design.scope === "existing" &&
+      design.confidenceFactor == null &&
+      (typeof resolved.material !== "object" ||
+        resolved.material === null ||
+        !("confidenceFactor" in resolved.material))
+    ) {
+      return unavailable(
+        "not-analyzed",
+        "Existing masonry requires an explicit confidence factor.",
+      );
+    }
+    const strengthName = design.scope === "new" ? "fk" : "fm";
+    const sourceStrength = resolved.resolveMaterialProperty(strengthName);
+    if (!isPositiveFinite(sourceStrength)) {
+      return unavailable(
+        "not-analyzed",
+        `A positive ${strengthName} is required for ${design.scope} masonry.`,
+      );
+    }
+    const unitWeight = resolved.resolvedUnitWeight();
+    if (!isPositiveFinite(unitWeight)) {
+      return unavailable(
+        "not-analyzed",
+        "Wall unit weight is required to include self-weight in each section.",
+      );
+    }
+    if (!isPositiveFinite(actions.selfWeightFactor)) {
+      return unavailable(
+        "not-analyzed",
+        "A positive wall self-weight factor for this design combination is required.",
+      );
+    }
+    const rho = resolved.resolvedLateralRestraintFactor();
+    if (
+      design.lateralRestraintFactor != null &&
+      (!Number.isFinite(design.lateralRestraintFactor) ||
+        Math.abs(design.lateralRestraintFactor - rho) > 1e-10)
+    ) {
+      return unavailable(
+        "not-supported",
+        "The supplied lateral restraint factor is inconsistent with documented transverse-wall eligibility.",
+      );
+    }
+    if (geometry.transverseWallSpacing !== null && design.transverseRestraint === null) {
+      warnings.push(
+        "Transverse-wall spacing alone does not establish effective lateral restraint; rho = 1 was used.",
+      );
+    }
+    const lambda = (rho * geometry.height) / geometry.thickness;
+    const ea = resolved.resolvedConstructionEccentricity();
+    const e1 = Math.abs(actions.outOfPlaneVerticalLoadEccentricity) + ea;
+    const selfWeight =
+      actions.selfWeightFactor * unitWeight * geometry.height * resolved.grossArea();
+    const momentHeight =
+      actions.outOfPlaneUniformPressure !== null
+        ? geometry.height / 2
+        : (actions.outOfPlaneMomentHeight ??
+          (actions.outOfPlaneMoment === 0 ? geometry.height / 2 : null));
+    if (momentHeight === null) {
+      return unavailable(
+        "not-analyzed",
+        "A supplied maximum out-of-plane moment requires its section height from the wall base.",
+      );
+    }
+    const lateralMoment =
+      actions.outOfPlaneUniformPressure !== null
+        ? (Math.abs(actions.outOfPlaneUniformPressure) * geometry.length * geometry.height ** 2) / 8
+        : Math.abs(actions.outOfPlaneMoment);
+    if (actions.outOfPlaneUniformPressure !== null) {
+      assumptions.push(
+        "Uniform out-of-plane pressure is reduced to its maximum simply supported vertical-strip moment at mid-height.",
+      );
+    }
+    if (actions.inPlaneSectionMoments === null && actions.inPlaneMoment !== 0) {
+      assumptions.push(
+        "The single supplied in-plane moment is treated as an absolute envelope at every checked section; it is added to the vertical-load moment without cancellation.",
+      );
+    }
+    const axialAtMoment =
+      axialTop +
+      actions.selfWeightFactor *
+        unitWeight *
+        resolved.grossArea() *
+        (geometry.height - momentHeight);
+    const e2 = Math.max(ea, e1 / 2 + lateralMoment / axialAtMoment);
+    const fd = sourceStrength / gammaM / confidenceFactor;
+    const verticalInPlaneMoment = axialTop * actions.inPlaneVerticalLoadEccentricity;
+    const sectionInPlaneEccentricity = (section: Section["id"], normalForce: number): number => {
+      const sectionMoments = actions.inPlaneSectionMoments;
+      if (sectionMoments !== null) {
+        const externalMoment =
+          section === "top"
+            ? sectionMoments.top
+            : section === "bottom"
+              ? sectionMoments.bottom
+              : sectionMoments.outOfPlaneMomentSection;
+        return Math.abs(verticalInPlaneMoment + externalMoment) / normalForce;
+      }
+      return (Math.abs(verticalInPlaneMoment) + Math.abs(actions.inPlaneMoment)) / normalForce;
+    };
+    const makeSection = (
+      id: Section["id"],
+      heightFromBase: number,
+      normalForce: number,
+      transverseEccentricity: number,
+    ): Section => {
+      const longitudinalEccentricity = sectionInPlaneEccentricity(id, normalForce);
+      const phi = ntc2018MasonryWallPhi(lambda, (6 * transverseEccentricity) / geometry.thickness);
+      const phiL = ntc2018MasonryWallPhi(0, (6 * longitudinalEccentricity) / geometry.length);
+      return {
+        id,
+        heightFromBase,
+        axialForce: normalForce,
+        eccentricityOutOfPlane: transverseEccentricity,
+        eccentricityInPlane: longitudinalEccentricity,
+        phi,
+        phiL,
+        axialResistance:
+          phi === null || phiL === null ? null : phi * phiL * fd * resolved.grossArea(),
+      };
+    };
+    const sections = [
+      makeSection("top", geometry.height, axialTop, e1),
+      makeSection("bottom", 0, axialTop + selfWeight, ea),
+      makeSection("maximum-out-of-plane-moment", momentHeight, axialAtMoment, e2),
+    ];
+    const checks: VerificationCheck[] = [
+      applicabilityCheck("conventional-slenderness-lambda-at-most-20", lambda, 20),
+      applicabilityCheck("transverse-eccentricity-e1-at-most-0.33t", e1, 0.33 * geometry.thickness),
+      applicabilityCheck("transverse-eccentricity-e2-at-most-0.33t", e2, 0.33 * geometry.thickness),
+    ];
+    const outputs = {
+      geometry: { ...geometry, grossArea: round(resolved.grossArea()) },
+      material: {
+        scope: design.scope,
+        strengthName,
+        sourceStrength: round(sourceStrength),
+        gammaM: round(gammaM),
+        confidenceFactor: round(confidenceFactor),
+        fd: round(fd),
+        unitWeight: round(unitWeight),
+      },
+      stability: { rho: round(rho), h0: round(rho * geometry.height), lambda: round(lambda) },
+      eccentricities: {
+        ea: round(ea),
+        es: round(actions.outOfPlaneVerticalLoadEccentricity),
+        e1: round(e1),
+        eBottom: round(ea),
+        e2: round(e2),
+      },
+      actions: {
+        combinationId: actions.combinationId,
+        compressionForce: round(axialTop),
+        selfWeight: round(selfWeight),
+        selfWeightFactor: round(actions.selfWeightFactor),
+        outOfPlaneMoment: round(lateralMoment),
+        outOfPlaneMomentHeight: round(momentHeight),
+        inPlaneMoment: round(actions.inPlaneMoment),
+      },
+      sections: sections.map((section) => ({
+        ...section,
+        heightFromBase: round(section.heightFromBase),
+        axialForce: round(section.axialForce),
+        eccentricityOutOfPlane: round(section.eccentricityOutOfPlane),
+        eccentricityInPlane: round(section.eccentricityInPlane),
+        phi: round(section.phi),
+        phiL: round(section.phiL),
+        axialResistance: round(section.axialResistance),
+      })),
+    };
+    if (
+      checks.some((check) => check.ok !== true) ||
+      sections.some((section) => section.axialResistance === null)
+    ) {
+      return unavailable(
+        "not-supported",
+        "The simplified NTC 2018 table method is outside its applicable eccentricity or interpolation domain.",
+        checks,
+        outputs,
+      );
+    }
+    const compressionChecks = sections.map((section) =>
+      utilizationCheck({
+        id: `masonry-wall-compression-${section.id}`,
+        description: `Axial compression and stability at the ${section.id} section`,
+        demand: section.axialForce,
+        capacity: section.axialResistance!,
+        metadata: {
+          heightFromBase: round(section.heightFromBase),
+          phi: round(section.phi),
+          phiL: round(section.phiL),
+          fd: round(fd),
+        },
+      }),
+    );
+    checks.push(...compressionChecks);
+    const governing = governingCheck(compressionChecks);
     return new VerificationResult({
       applicationId: "masonry-piers",
-      status:
-        hasCompressionCheck && checks.every((check) => check.ok === true)
-          ? RESULT_STATUS.OK
-          : RESULT_STATUS.NOT_VERIFIED,
-      summary:
-        "Vertical NTC 2018 verification of a masonry pier under axial load, eccentricities and in-plane bending moment.",
-      utilizationRatio: governing?.utilizationRatio ?? null,
+      status: compressionChecks.every((check) => check.ok)
+        ? RESULT_STATUS.OK
+        : RESULT_STATUS.NOT_VERIFIED,
+      summary: "NTC 2018 hinged-wall axial compression and out-of-plane stability verification.",
       demand: governing?.demand ?? null,
       capacity: governing?.capacity ?? null,
+      utilizationRatio: governing?.utilizationRatio ?? null,
       checks,
-      outputs: {
-        geometry: {
-          ...resolvedModel.geometry,
-          grossArea: round(resolvedModel.grossArea()),
-          inPlaneInertia: round(resolvedModel.inPlaneInertia()),
-        },
-        material: {
-          fm: round(fm),
-          gammaM: round(gammaM),
-          confidenceFactor: round(confidenceFactor),
-          fd: round(fd),
-          unitWeight: round(unitWeight),
-        },
-        eccentricities: {
-          ea: round(ea),
-          ev: round(ev),
-          e1: round(e1),
-          e2: round(e2),
-          eL: round(eL),
-          inPlaneMomentEccentricity: round(eLFromMoment),
-          m1: round(m1),
-          m2: round(m2),
-          mL: round(mL),
-        },
-        stability: {
-          rho: round(rho),
-          h0: round(h0),
-          lambda: round(lambda),
-          phi1: round(phi1),
-          phi2: round(phi2),
-          phiL: round(phiL),
-        },
-        actions: {
-          compressionForce: round(compressionForce),
-          selfWeight: round(selfWeight),
-          outOfPlaneMoment: round(resolvedModel.actions.outOfPlaneMoment),
-          inPlaneMoment: round(resolvedModel.actions.inPlaneMoment),
-        },
-        governing:
-          governing == null
-            ? null
-            : {
-                id: governing.id,
-                utilizationRatio: governing.utilizationRatio,
-                demand: governing.demand,
-                capacity: governing.capacity,
-              },
-      },
+      outputs: { ...outputs, governingSection: governing?.id ?? null },
       warnings,
       assumptions,
-      metadata: {
-        code: this.code,
-        modelId: resolvedModel.id,
-        reductionTableScheme: resolvedModel.design.reductionTableScheme,
-        ...this.metadata,
-      },
+      metadata,
     });
   }
 }

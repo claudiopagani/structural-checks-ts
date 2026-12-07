@@ -35,6 +35,8 @@ export {
   calculateNTC2018MasonryPierSlidingCapacity,
   calculateNTC2018MasonryPierUltimateDisplacement,
   evaluateNTC2018MasonryPier,
+  ntc2018MasonryGammaM,
+  ntc2018MasonryWallPhi,
   selectNTC2018MasonryPierGoverningCapacity,
 } from "./masonry/index.js";
 
@@ -315,6 +317,7 @@ export {
   NORMATIVE_REFERENCE_RELATIONS,
   NORMATIVE_REFERENCE_RESOLUTION_STATUS,
   NTC2018_NORMATIVE_CORPUS,
+  NTC2018_MASONRY_WALL_STABILITY_REFERENCES,
   NTC2018_RC_CHAPTER_4_REFERENCES,
   NTC2018_RC_CHAPTER_7_4_REFERENCES,
   NTC2018_RC_OUTSIDE_CORPUS_REFERENCES,

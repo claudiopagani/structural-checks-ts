@@ -18,6 +18,7 @@ export {
   calculateNTC2018MasonryPierElasticStiffness,
 } from "./ntc2018MasonryPierStiffness.js";
 export { evaluateNTC2018MasonryPier } from "./evaluateNTC2018MasonryPier.js";
+export { ntc2018MasonryGammaM, ntc2018MasonryWallPhi } from "./ntc2018MasonryWallReduction.js";
 
 export type {
   MasonryPierCapacityMechanism,

@@ -25,6 +25,12 @@ export {
   type MasonryPierModelJson,
   type MasonryPierModelOptions,
   type MasonryPierProperties,
+  type MasonryPierTransverseRestraint,
+  type MasonryPierTransverseRestraintInput,
+  type MasonryPierTransverseWall,
+  type MasonryPierTransverseWallInput,
+  type MasonryPierVerticalLoad,
+  type MasonryPierVerticalLoadInput,
 } from "./models/MasonryPierModel.js";
 export {
   NTC2018MasonryPierModel,

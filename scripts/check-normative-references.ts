@@ -19,13 +19,29 @@ interface NormativeManifest {
   outsideCorpusReferences: NormativeReferenceRecord[];
 }
 
-function parseCorpusPath(argv: string[]): string {
+interface EngineeringReferenceEvidence {
+  observedCorpusRevision: string;
+  observedCorpusSchemaVersion: string;
+  references: NormativeReferenceRecord[];
+}
+
+function parseOptions(argv: string[]): { corpusPath: string; scope: "all" | "masonry-wall" } {
   let corpusPath = process.env.STRUTTURE_NORMATIVE_PATH
     ? path.resolve(process.env.STRUTTURE_NORMATIVE_PATH)
     : defaultCorpusPath;
+  let scope: "all" | "masonry-wall" = "all";
 
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
+    if (argument === "--scope") {
+      const value = argv[index + 1];
+      if (value !== "all" && value !== "masonry-wall") {
+        throw new Error("--scope must be all or masonry-wall.");
+      }
+      scope = value;
+      index += 1;
+      continue;
+    }
     if (argument !== "--corpus") {
       throw new Error(`Unsupported argument: ${argument}`);
     }
@@ -38,7 +54,7 @@ function parseCorpusPath(argv: string[]): string {
     index += 1;
   }
 
-  return corpusPath;
+  return { corpusPath, scope };
 }
 
 async function collectJsonFiles(directory: string): Promise<string[]> {
@@ -72,10 +88,16 @@ async function git(corpusPath: string, args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-const corpusPath = parseCorpusPath(process.argv.slice(2));
+const { corpusPath, scope } = parseOptions(process.argv.slice(2));
 const manifest = JSON.parse(
   await readFile(path.join(repositoryRoot, "migration", "normative-references.json"), "utf8"),
 ) as NormativeManifest;
+const masonryEvidence = JSON.parse(
+  await readFile(
+    path.join(repositoryRoot, "evidence", "ntc2018-masonry-wall-stability-references.json"),
+    "utf8",
+  ),
+) as EngineeringReferenceEvidence;
 const unitsRoot = path.join(corpusPath, "corpus", "units");
 const assetsRoot = path.join(corpusPath, "corpus", "assets");
 const errors: string[] = [];
@@ -95,9 +117,13 @@ for (const filePath of await collectJsonFiles(unitsRoot)) {
   const record = JSON.parse(await readFile(filePath, "utf8")) as {
     id?: string;
     recordType?: string;
+    schemaVersion?: string;
   };
   if (record.recordType !== "canonical-unit" || record.id === undefined) {
     continue;
+  }
+  if (!record.schemaVersion?.startsWith("2.")) {
+    errors.push(`Incompatible canonical unit schema in ${filePath}.`);
   }
   if (units.has(record.id)) {
     errors.push(`Duplicate canonical unit id: ${record.id}.`);
@@ -109,10 +135,14 @@ const assets = new Map<string, { unitId: string }>();
 for (const filePath of await collectJsonFiles(assetsRoot)) {
   const record = JSON.parse(await readFile(filePath, "utf8")) as Record<
     string,
-    { id?: string; unitId?: string }[] | undefined
+    { id?: string; unitId?: string }[] | string | undefined
   >;
+  if (typeof record.schemaVersion !== "string" || !record.schemaVersion.startsWith("2.")) {
+    errors.push(`Incompatible asset manifest schema in ${filePath}.`);
+  }
   for (const assetType of ["formulas", "tables", "figures"]) {
-    for (const asset of record[assetType] ?? []) {
+    const records = record[assetType];
+    for (const asset of Array.isArray(records) ? records : []) {
       if (asset.id === undefined || asset.unitId === undefined) {
         continue;
       }
@@ -124,7 +154,10 @@ for (const filePath of await collectJsonFiles(assetsRoot)) {
   }
 }
 
-const references = [...manifest.references, ...manifest.outsideCorpusReferences];
+const references =
+  scope === "masonry-wall"
+    ? masonryEvidence.references
+    : [...manifest.references, ...manifest.outsideCorpusReferences, ...masonryEvidence.references];
 for (const reference of references) {
   if (reference.resolutionStatus === "outside-corpus") {
     if (reference.unitId !== null || reference.assetIds.length > 0) {

@@ -1122,31 +1122,35 @@ export class AlignmentStaticAnalysis {
       let selfWeight = 0;
 
       try {
+        const pierModel = new MasonryPierModel({
+          id: pier.id,
+          units: resolvedAlignment.units,
+          geometry: {
+            height: pier.height,
+            length: pier.effectiveLength > EPS ? pier.effectiveLength : pier.length,
+            thickness: pier.thickness,
+            baseX: pier.x,
+            baseY: 0,
+          },
+          material: pier.material,
+          actions: { axialForce, outOfPlaneMoment: 0, inPlaneMoment: 0 },
+          design: {
+            ...DEFAULT_PIER_DESIGN,
+            ...(options.pierDesign ?? {}),
+          },
+        });
+        const unitWeight = pierModel.resolvedUnitWeight();
+        if (unitWeight === null || !Number.isFinite(unitWeight) || unitWeight <= 0) {
+          throw new Error(
+            "Pier unit weight is required for the wall self-weight and base reaction.",
+          );
+        }
+        selfWeight = unitWeight * pierModel.grossArea() * pierModel.geometry.height;
+        baseReaction += selfWeight;
         const verificationResult = new MasonryPierVerticalVerification().verify({
-          model: new MasonryPierModel({
-            id: pier.id,
-            units: resolvedAlignment.units,
-            geometry: {
-              height: pier.height,
-              length: pier.effectiveLength > EPS ? pier.effectiveLength : pier.length,
-              thickness: pier.thickness,
-              baseX: pier.x,
-              baseY: 0,
-            },
-            material: pier.material,
-            actions: {
-              axialForce,
-            },
-            design: {
-              ...DEFAULT_PIER_DESIGN,
-              ...(options.pierDesign ?? {}),
-            },
-          }),
+          model: pierModel,
         });
         verification = resultToJson(verificationResult);
-
-        selfWeight = readNumber(read(verificationResult.outputs, "actions"), "selfWeight") ?? 0;
-        baseReaction += selfWeight;
       } catch (error: unknown) {
         verificationError = errorMessage(error);
         warnings.push(
