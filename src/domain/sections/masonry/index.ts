@@ -2,6 +2,10 @@
 // source path: src/domain/sections/masonry/index.js.
 
 export { MasonryFiberInterface2D } from "./MasonryFiberInterface2D.js";
+export { MasonryNoTensionRectangularSection } from "./MasonryNoTensionRectangularSection.js";
+export type { MasonryNoTensionSectionState } from "./MasonryNoTensionRectangularSection.js";
+export { MasonryElastoplasticRectangularSection } from "./MasonryElastoplasticRectangularSection.js";
+export type { MasonryElastoplasticSectionState } from "./MasonryElastoplasticRectangularSection.js";
 export type {
   MasonryFiberCompressionMaterial,
   MasonryFiberDeformationInput,

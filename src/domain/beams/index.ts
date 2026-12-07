@@ -37,6 +37,21 @@ export {
   BeamSectionActionVerifier,
   verifyBeamSectionActions,
 } from "./BeamSectionActionVerifier.js";
+export { MasonryOutOfPlaneBeamColumn } from "./MasonryOutOfPlaneBeamColumn.js";
+export { MasonryOutOfPlaneFrame } from "./MasonryOutOfPlaneFrame.js";
+export { MasonryOutOfPlaneCapacity } from "./MasonryOutOfPlaneCapacity.js";
+export type { MasonryOutOfPlaneCapacityResult } from "./MasonryOutOfPlaneCapacity.js";
+export type {
+  MasonryOutOfPlaneFrameInput,
+  MasonryFrameStation,
+  MasonryFrameEvaluation,
+  MasonryFrameSolveResult,
+} from "./MasonryOutOfPlaneFrame.js";
+export type {
+  MasonryOutOfPlaneBeamColumnInput,
+  MasonryOutOfPlaneBeamColumnResult,
+  MasonryOutOfPlaneBeamStation,
+} from "./MasonryOutOfPlaneBeamColumn.js";
 
 export type {
   BeamRotationProperties,
