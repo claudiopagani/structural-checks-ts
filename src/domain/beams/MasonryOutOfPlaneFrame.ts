@@ -28,6 +28,16 @@ export interface MasonryFrameStation {
   section: MasonryElastoplasticSectionState;
 }
 
+/** Recovery at mesh nodes; internal curvature is the average of the two one-sided element values. */
+export interface MasonryFrameNode {
+  heightFromBase: number;
+  axialForce: number;
+  deflection: number;
+  curvature: number;
+  status: "resolved" | "zero-axial" | "section-limit";
+  section: MasonryElastoplasticSectionState | null;
+}
+
 export interface MasonryFrameEvaluation extends NonlinearEquilibriumEvaluation {
   readonly tangent: number[][];
   readonly stations: MasonryFrameStation[];
@@ -41,6 +51,7 @@ export interface MasonryFrameSolveResult {
   iterations: number;
   coordinates: number[];
   evaluation: MasonryFrameEvaluation | null;
+  nodes?: MasonryFrameNode[];
   warning: string | null;
 }
 
@@ -84,6 +95,41 @@ export class MasonryOutOfPlaneFrame {
 
   public initialCoordinates(): number[] {
     return this.freeDofs.map(() => 0);
+  }
+
+  /** Post-process a solved displacement field without changing Gauss integration or equilibrium. */
+  public recoverNodes(coordinates: readonly number[], multiplier: number): MasonryFrameNode[] {
+    if (coordinates.length !== this.freeDofs.length || !Number.isFinite(multiplier) || multiplier < 0) {
+      throw new Error("Masonry node recovery requires valid coordinates and load multiplier.");
+    }
+    const { height, section, topAxialForce, designUnitWeight, initialImperfection, elementCount } = this.input;
+    const full = new Array<number>(2 * (elementCount + 1)).fill(0);
+    this.freeDofs.forEach((fullIndex, index) => { full[fullIndex] = coordinates[index]!; });
+    const length = height / elementCount;
+    const area = section.width * section.thickness;
+    return Array.from({ length: elementCount + 1 }, (_, node): MasonryFrameNode => {
+      const z = node * length;
+      const curvatures: number[] = [];
+      for (const [element, local] of [[node - 1, 1], [node, 0]] as const) {
+        if (element < 0 || element >= elementCount) continue;
+        const shape = this.shape(local, length);
+        const indices = [2 * element, 2 * element + 1, 2 * element + 2, 2 * element + 3];
+        curvatures.push(indices.reduce((sum, index, component) =>
+          sum + shape.curvature[component]! * full[index]!, 0));
+      }
+      const curvature = curvatures.reduce((sum, value) => sum + value, 0) / curvatures.length;
+      const axialForce = multiplier * topAxialForce + designUnitWeight * area * (height - z);
+      const deflection = full[2 * node]! + initialImperfection * Math.sin(Math.PI * z / height);
+      const status = axialForce <= 0 ? "zero-axial" : axialForce >= section.axialCapacity ? "section-limit" : "resolved";
+      return {
+        heightFromBase: z,
+        axialForce,
+        deflection,
+        curvature,
+        status,
+        section: status === "resolved" ? section.evaluate(axialForce, curvature) : null,
+      };
+    });
   }
 
   private shape(
@@ -273,6 +319,7 @@ export class MasonryOutOfPlaneFrame {
         iterations: result.iterations,
         coordinates: [...result.coordinates],
         evaluation: result.evaluation,
+        ...(result.converged ? { nodes: this.recoverNodes(result.coordinates, multiplier) } : {}),
         warning: result.warning,
       };
     } catch (error) {
@@ -350,6 +397,7 @@ export class MasonryOutOfPlaneFrame {
         iterations: solved.iterations,
         coordinates: [...solved.coordinates],
         evaluation: solved.evaluation,
+        ...(solved.converged ? { nodes: this.recoverNodes(solved.coordinates, solved.lambda) } : {}),
         warning: solved.warning,
       };
     } catch (error) {

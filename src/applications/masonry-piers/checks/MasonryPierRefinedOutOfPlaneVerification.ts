@@ -36,6 +36,21 @@ export interface MasonryPierRefinedStationState {
   normalizedAxialForce: number;
 }
 
+/** Nodal post-processing; internal curvature is averaged from adjacent element sides. */
+export interface MasonryPierRefinedNodeState {
+  heightFromBase: number;
+  axialForce: number;
+  deflection: number;
+  curvature: number;
+  status: "resolved" | "zero-axial" | "section-limit";
+  moment: number | null;
+  appliedFirstOrderMoment: number;
+  axialStrain: number | null;
+  compressionInterval: { from: number; to: number } | null;
+  plasticDepth: number | null;
+  maximumCompressiveStress: number | null;
+}
+
 export interface MasonryPierRefinedEquilibriumState {
   topAxialForce: number;
   /** Null when the design top force is zero, because no relative multiplier exists. */
@@ -43,6 +58,7 @@ export interface MasonryPierRefinedEquilibriumState {
   status: "stable" | "unstable";
   maximumDeflection: number;
   stations: MasonryPierRefinedStationState[];
+  nodes: MasonryPierRefinedNodeState[];
 }
 
 export interface MasonryPierRefinedPathStep {
@@ -148,6 +164,21 @@ function compactState(
       maximumCompressiveStress: station.section.maximumCompressiveStress,
       normalizedAxialForce: station.axialForce / axialCapacity,
     })),
+    nodes: (state.nodes ?? []).map((node) => ({
+      heightFromBase: node.heightFromBase,
+      axialForce: node.axialForce,
+      deflection: node.deflection,
+      curvature: node.curvature,
+      status: node.status,
+      moment: node.section?.moment ?? null,
+      appliedFirstOrderMoment:
+        (topForce * applied.topEccentricity * node.heightFromBase) / applied.height +
+        (applied.pressure * applied.width * node.heightFromBase * (applied.height - node.heightFromBase)) / 2,
+      axialStrain: node.section?.axialStrain ?? null,
+      compressionInterval: node.section?.compressionInterval ?? null,
+      plasticDepth: node.section?.plasticDepth ?? null,
+      maximumCompressiveStress: node.section?.maximumCompressiveStress ?? null,
+    })),
   };
 }
 
@@ -186,7 +217,7 @@ export class MasonryPierRefinedOutOfPlaneVerification {
     const metadata = withNormativeReferences(
       {
         modelId: model.id,
-        schemaVersion: "2.0.0",
+        schemaVersion: "2.1.0",
         method: "refined-out-of-plane-elastoplastic-beam-column",
         normativeConformityClaimed: false,
       },
