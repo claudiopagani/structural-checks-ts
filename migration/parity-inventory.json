@@ -58044,7 +58044,7 @@
   "counts": {
     "rootExports": {
       "javascript": 841,
-      "typescript": 856
+      "typescript": 864
     },
     "applicationsExports": {
       "javascript": 309,
@@ -58068,11 +58068,11 @@
     },
     "sourceFiles": {
       "javascript": 480,
-      "typescript": 540
+      "typescript": 548
     },
     "tests": {
       "javascript": 131,
-      "typescript": 444
+      "typescript": 450
     },
     "validationCampaigns": {
       "javascript": 17,

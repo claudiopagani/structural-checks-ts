@@ -59,6 +59,7 @@ export {
   CYCLIC_MASONRY_INTERNAL_UNITS,
   CyclicMasonryCompressionMaterial,
   CyclicMasonryShearMaterial,
+  MasonryElasticNoTensionLaw,
   MohrCoulombModel,
   SlidingStrengthModel,
   TurnsekSheppardModel,
@@ -296,6 +297,10 @@ export {
   WindAction,
 } from "./domain/actions/index.js";
 export { MasonryFiberInterface2D } from "./domain/sections/masonry/index.js";
+export { MasonryNoTensionRectangularSection } from "./domain/sections/masonry/index.js";
+export type { MasonryNoTensionSectionState } from "./domain/sections/masonry/index.js";
+export { MasonryElastoplasticRectangularSection } from "./domain/sections/masonry/index.js";
+export type { MasonryElastoplasticSectionState } from "./domain/sections/masonry/index.js";
 export {
   FloorSlab,
   LayerLoad,
@@ -331,6 +336,9 @@ export {
   SingleBeamAnalysis,
   SingleBeamFemBuilder,
   SingleBeamModel,
+  MasonryOutOfPlaneBeamColumn,
+  MasonryOutOfPlaneFrame,
+  MasonryOutOfPlaneCapacity,
   createElasticBeamSectionProvider,
   createReinforcedConcreteBeamSectionProvider,
   createSteelBeamSectionProvider,
@@ -342,9 +350,22 @@ export {
   TimberBeamSectionProvider,
   XlamBeamSectionProvider,
 } from "./domain/beams/index.js";
+export type {
+  MasonryOutOfPlaneFrameInput,
+  MasonryFrameStation,
+  MasonryFrameEvaluation,
+  MasonryFrameSolveResult,
+  MasonryOutOfPlaneCapacityResult,
+} from "./domain/beams/index.js";
+export type {
+  MasonryOutOfPlaneBeamColumnInput,
+  MasonryOutOfPlaneBeamColumnResult,
+  MasonryOutOfPlaneBeamStation,
+} from "./domain/beams/index.js";
 export {
   IllinoisRootSolver,
   NonlinearEquilibriumContinuationSolver,
+  searchStableLoadBoundary,
   scaleArcLengthDirection,
   sphericalArcLengthConstraint,
   sphericalArcLengthNorm,
@@ -441,6 +462,7 @@ export {
   MasonryPierEquivalentFrameBuilder,
   MasonryPierModel,
   MasonryPierVerticalVerification,
+  MasonryPierRefinedOutOfPlaneVerification,
   NTC2018MasonryPierAnalysis,
   NTC2018MasonryPierModel,
 } from "./applications/masonry-piers/index.js";
@@ -461,6 +483,11 @@ export type {
   MasonryPierMetadata,
   MasonryPierModelJson,
   MasonryPierModelOptions,
+  MasonryPierRefinedOptions,
+  MasonryPierRefinedStationState,
+  MasonryPierRefinedEquilibriumState,
+  MasonryPierRefinedPathStep,
+  MasonryPierRefinedOutputs,
   MasonryPierProperties,
   MasonryPierTransverseRestraint,
   MasonryPierTransverseRestraintInput,
@@ -1773,6 +1800,10 @@ export type {
   NonlinearLinearSolverMethod,
   NonlinearTangentMatrix,
   SphericalArcLengthControl,
+  StableLoadPointStatus,
+  StableLoadPoint,
+  StableLoadBoundary,
+  StableLoadBoundaryInput,
 } from "./domain/solvers/continuation/index.js";
 export type {
   MasonryCoulombFrictionInput,

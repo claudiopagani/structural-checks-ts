@@ -9,6 +9,14 @@ export {
 } from "./analysis/MasonryPierEquivalentFrameBuilder.js";
 export { NTC2018MasonryPierAnalysis } from "./analysis/NTC2018MasonryPierAnalysis.js";
 export { MasonryPierVerticalVerification } from "./checks/MasonryPierVerticalVerification.js";
+export { MasonryPierRefinedOutOfPlaneVerification } from "./checks/MasonryPierRefinedOutOfPlaneVerification.js";
+export type {
+  MasonryPierRefinedOptions,
+  MasonryPierRefinedStationState,
+  MasonryPierRefinedEquilibriumState,
+  MasonryPierRefinedPathStep,
+  MasonryPierRefinedOutputs,
+} from "./checks/MasonryPierRefinedOutOfPlaneVerification.js";
 export {
   MasonryPierModel,
   type MasonryPierActions,

@@ -4,6 +4,11 @@
 export { IllinoisRootSolver } from "./IllinoisRootSolver.js";
 export {
   NonlinearEquilibriumContinuationSolver,
+  searchStableLoadBoundary,
+  type StableLoadPointStatus,
+  type StableLoadPoint,
+  type StableLoadBoundary,
+  type StableLoadBoundaryInput,
   scaleArcLengthDirection,
   sphericalArcLengthConstraint,
   sphericalArcLengthNorm,

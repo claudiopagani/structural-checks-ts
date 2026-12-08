@@ -32,23 +32,23 @@ The link to the previous implementation is severed and it is never consulted at 
 - Record updates: 2026-08-22 — the extrados unilateral-contact performance correction added the
   full-path U/P/A numerical and convergence regression file: TypeScript-side tests moved 441 -> 442.
   The JavaScript side and every historical artifact remain frozen.
-
-- Record update: 2026-12-07 — Decision 0019 added a TypeScript reduction module and a focused
-  masonry wall stability test file. The current counts are 540 source files and 444 test files; the
-  JavaScript baseline and historical artifacts remain frozen.
+- Record updates: 2026-12-07 — Decisions 0020 and 0021 added the refined masonry material, section,
+  beam-column, capacity search, and application verification. TypeScript-side root exports moved 856
+  -> 864, source files 539 -> 548, and tests 443 -> 450. The JavaScript side and every historical
+  artifact remain frozen.
 
 ## Surface counts
 
 | Surface                           | Pinned JavaScript | Current TypeScript |
 | --------------------------------- | ----------------: | -----------------: |
-| Root exports                      |               841 |                856 |
+| Root exports                      |               841 |                864 |
 | Applications exports              |               309 |                309 |
 | Package entry points              |                14 |                 14 |
 | ApplicationRegistry entries       |                30 |                 30 |
 | Application catalog entries       |                30 |                 30 |
 | Serialized schema/version symbols |                49 |                 49 |
-| Source files                      |               480 |                540 |
-| Tests                             |               131 |                444 |
+| Source files                      |               480 |                548 |
+| Tests                             |               131 |                450 |
 | Validation campaigns              |                17 |                  0 |
 | Validation files                  |                27 |                  0 |
 | Examples                          |                32 |                  0 |

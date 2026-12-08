@@ -6,6 +6,7 @@ export {
   CyclicMasonryCompressionMaterial,
 } from "./CyclicMasonryCompressionMaterial.js";
 export { CyclicMasonryShearMaterial } from "./CyclicMasonryShearMaterial.js";
+export { MasonryElasticNoTensionLaw } from "./MasonryElasticNoTensionLaw.js";
 export {
   MohrCoulombModel,
   SlidingStrengthModel,
