@@ -61,7 +61,9 @@ void test("self-weight gives distinct element axial forces including zero top lo
   assert.equal(result.nodes?.length, 9);
   assert.equal(result.nodes?.[0]?.heightFromBase, 0);
   assert.equal(result.nodes?.at(-1)?.heightFromBase, 3000);
-  assert.ok(Math.abs(result.nodes[0]!.axialForce - 16200) < 1e-8);
+  const baseNode = result.nodes[0];
+  assert.ok(baseNode);
+  assert.ok(Math.abs(baseNode.axialForce - 16200) < 1e-8);
   assert.equal(result.nodes?.at(-1)?.axialForce, 0);
   assert.equal(result.nodes?.at(-1)?.status, "zero-axial");
   assert.equal(result.nodes?.at(-1)?.section, null);
