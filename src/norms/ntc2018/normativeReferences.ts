@@ -215,7 +215,6 @@ export const NTC2018_RC_CHAPTER_4_REFERENCES = Object.freeze({
       "urn:structural-codes:it:asset:formula:ntc2018:4.1.22",
       "urn:structural-codes:it:asset:formula:ntc2018:4.1.23",
       "urn:structural-codes:it:asset:formula:ntc2018:4.1.24",
-      "urn:structural-codes:it:asset:formula:ntc2018:4.1.2.3.5.1:parameters",
     ],
     citation: "NTC 2018 § 4.1.2.3.5.1, formule [4.1.22]-[4.1.24]",
   }),

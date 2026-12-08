@@ -99,28 +99,47 @@ export class MasonryOutOfPlaneFrame {
 
   /** Post-process a solved displacement field without changing Gauss integration or equilibrium. */
   public recoverNodes(coordinates: readonly number[], multiplier: number): MasonryFrameNode[] {
-    if (coordinates.length !== this.freeDofs.length || !Number.isFinite(multiplier) || multiplier < 0) {
+    if (
+      coordinates.length !== this.freeDofs.length ||
+      !Number.isFinite(multiplier) ||
+      multiplier < 0
+    ) {
       throw new Error("Masonry node recovery requires valid coordinates and load multiplier.");
     }
-    const { height, section, topAxialForce, designUnitWeight, initialImperfection, elementCount } = this.input;
+    const { height, section, topAxialForce, designUnitWeight, initialImperfection, elementCount } =
+      this.input;
     const full = new Array<number>(2 * (elementCount + 1)).fill(0);
-    this.freeDofs.forEach((fullIndex, index) => { full[fullIndex] = coordinates[index]!; });
+    this.freeDofs.forEach((fullIndex, index) => {
+      full[fullIndex] = coordinates[index]!;
+    });
     const length = height / elementCount;
     const area = section.width * section.thickness;
     return Array.from({ length: elementCount + 1 }, (_, node): MasonryFrameNode => {
       const z = node * length;
       const curvatures: number[] = [];
-      for (const [element, local] of [[node - 1, 1], [node, 0]] as const) {
+      for (const [element, local] of [
+        [node - 1, 1],
+        [node, 0],
+      ] as const) {
         if (element < 0 || element >= elementCount) continue;
         const shape = this.shape(local, length);
         const indices = [2 * element, 2 * element + 1, 2 * element + 2, 2 * element + 3];
-        curvatures.push(indices.reduce((sum, index, component) =>
-          sum + shape.curvature[component]! * full[index]!, 0));
+        curvatures.push(
+          indices.reduce(
+            (sum, index, component) => sum + shape.curvature[component]! * full[index]!,
+            0,
+          ),
+        );
       }
       const curvature = curvatures.reduce((sum, value) => sum + value, 0) / curvatures.length;
       const axialForce = multiplier * topAxialForce + designUnitWeight * area * (height - z);
-      const deflection = full[2 * node]! + initialImperfection * Math.sin(Math.PI * z / height);
-      const status = axialForce <= 0 ? "zero-axial" : axialForce >= section.axialCapacity ? "section-limit" : "resolved";
+      const deflection = full[2 * node]! + initialImperfection * Math.sin((Math.PI * z) / height);
+      const status =
+        axialForce <= 0
+          ? "zero-axial"
+          : axialForce >= section.axialCapacity
+            ? "section-limit"
+            : "resolved";
       return {
         heightFromBase: z,
         axialForce,
@@ -397,7 +416,9 @@ export class MasonryOutOfPlaneFrame {
         iterations: solved.iterations,
         coordinates: [...solved.coordinates],
         evaluation: solved.evaluation,
-        ...(solved.converged ? { nodes: this.recoverNodes(solved.coordinates, solved.lambda) } : {}),
+        ...(solved.converged
+          ? { nodes: this.recoverNodes(solved.coordinates, solved.lambda) }
+          : {}),
         warning: solved.warning,
       };
     } catch (error) {

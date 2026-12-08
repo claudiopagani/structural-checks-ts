@@ -173,7 +173,11 @@ function compactState(
       moment: node.section?.moment ?? null,
       appliedFirstOrderMoment:
         (topForce * applied.topEccentricity * node.heightFromBase) / applied.height +
-        (applied.pressure * applied.width * node.heightFromBase * (applied.height - node.heightFromBase)) / 2,
+        (applied.pressure *
+          applied.width *
+          node.heightFromBase *
+          (applied.height - node.heightFromBase)) /
+          2,
       axialStrain: node.section?.axialStrain ?? null,
       compressionInterval: node.section?.compressionInterval ?? null,
       plasticDepth: node.section?.plasticDepth ?? null,
