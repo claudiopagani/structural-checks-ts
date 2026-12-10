@@ -36,6 +36,9 @@ The link to the previous implementation is severed and it is never consulted at 
   beam-column, capacity search, and application verification. TypeScript-side root exports moved 856
   -> 864, source files 539 -> 548, and tests 443 -> 450. The JavaScript side and every historical
   artifact remain frozen.
+- Record updates: 2026-12-10 — the masonry-pier public action-combination API added
+  `src/applications/masonry-piers/masonryPierActionCombination.ts`. TypeScript-side source files
+  moved 548 -> 549. The historical JavaScript snapshot and other surface counts remain frozen.
 
 ## Surface counts
 
@@ -47,7 +50,7 @@ The link to the previous implementation is severed and it is never consulted at 
 | ApplicationRegistry entries       |                30 |                 30 |
 | Application catalog entries       |                30 |                 30 |
 | Serialized schema/version symbols |                49 |                 49 |
-| Source files                      |               480 |                548 |
+| Source files                      |               480 |                549 |
 | Tests                             |               131 |                450 |
 | Validation campaigns              |                17 |                  0 |
 | Validation files                  |                27 |                  0 |
