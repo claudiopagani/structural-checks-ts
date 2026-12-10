@@ -293,6 +293,7 @@ export class MasonryPierRefinedOutOfPlaneVerification {
       model.idealization.flexuralRigidity !== null ||
       model.idealization.shearRigidity !== null ||
       design.transverseRestraint !== null ||
+      design.transverseWallsQualified ||
       (design.lateralRestraintFactor !== null && design.lateralRestraintFactor !== 1)
     ) {
       return unavailable(

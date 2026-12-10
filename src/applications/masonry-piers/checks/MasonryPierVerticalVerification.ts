@@ -25,8 +25,10 @@ interface Section {
   axialForce: number;
   eccentricityOutOfPlane: number;
   eccentricityInPlane: number;
+  eccentricityRatio: number;
   phi: number | null;
   phiL: number | null;
+  reducedStrength: number | null;
   axialResistance: number | null;
 }
 
@@ -220,7 +222,11 @@ export class MasonryPierVerticalVerification {
         "The supplied lateral restraint factor is inconsistent with documented transverse-wall eligibility.",
       );
     }
-    if (geometry.transverseWallSpacing !== null && design.transverseRestraint === null) {
+    if (
+      geometry.transverseWallSpacing !== null &&
+      design.transverseRestraint === null &&
+      !design.transverseWallsQualified
+    ) {
       warnings.push(
         "Transverse-wall spacing alone does not establish effective lateral restraint; rho = 1 was used.",
       );
@@ -261,7 +267,8 @@ export class MasonryPierVerticalVerification {
         unitWeight *
         resolved.grossArea() *
         (geometry.height - momentHeight);
-    const e2 = Math.max(ea, e1 / 2 + lateralMoment / axialAtMoment);
+    const ev = lateralMoment / axialAtMoment;
+    const e2 = Math.max(ea, e1 / 2 + ev);
     const fd = sourceStrength / gammaM / confidenceFactor;
     const verticalInPlaneMoment = axialTop * actions.inPlaneVerticalLoadEccentricity;
     const sectionInPlaneEccentricity = (section: Section["id"], normalForce: number): number => {
@@ -284,7 +291,8 @@ export class MasonryPierVerticalVerification {
       transverseEccentricity: number,
     ): Section => {
       const longitudinalEccentricity = sectionInPlaneEccentricity(id, normalForce);
-      const phi = ntc2018MasonryWallPhi(lambda, (6 * transverseEccentricity) / geometry.thickness);
+      const eccentricityRatio = (6 * transverseEccentricity) / geometry.thickness;
+      const phi = ntc2018MasonryWallPhi(lambda, eccentricityRatio);
       const phiL = ntc2018MasonryWallPhi(0, (6 * longitudinalEccentricity) / geometry.length);
       return {
         id,
@@ -292,8 +300,10 @@ export class MasonryPierVerticalVerification {
         axialForce: normalForce,
         eccentricityOutOfPlane: transverseEccentricity,
         eccentricityInPlane: longitudinalEccentricity,
+        eccentricityRatio,
         phi,
         phiL,
+        reducedStrength: phi === null ? null : phi * fd,
         axialResistance:
           phi === null || phiL === null ? null : phi * phiL * fd * resolved.grossArea(),
       };
@@ -326,6 +336,7 @@ export class MasonryPierVerticalVerification {
         e1: round(e1),
         eBottom: round(ea),
         e2: round(e2),
+        ev: round(ev),
       },
       actions: {
         combinationId: actions.combinationId,
@@ -342,10 +353,22 @@ export class MasonryPierVerticalVerification {
         axialForce: round(section.axialForce),
         eccentricityOutOfPlane: round(section.eccentricityOutOfPlane),
         eccentricityInPlane: round(section.eccentricityInPlane),
+        eccentricityRatio: round(section.eccentricityRatio),
         phi: round(section.phi),
         phiL: round(section.phiL),
+        reducedStrength: round(section.reducedStrength),
         axialResistance: round(section.axialResistance),
       })),
+      /** Informative top-demand/minimum-resistance comparison requested by the consumer. */
+      topToMinimumResistance: {
+        demand: round(axialTop),
+        capacity: sections.every((section) => section.axialResistance !== null)
+          ? round(Math.min(...sections.map((section) => section.axialResistance!)))
+          : null,
+        ok: sections.every((section) => section.axialResistance !== null)
+          ? axialTop < Math.min(...sections.map((section) => section.axialResistance!))
+          : null,
+      },
     };
     if (
       checks.some((check) => check.ok !== true) ||

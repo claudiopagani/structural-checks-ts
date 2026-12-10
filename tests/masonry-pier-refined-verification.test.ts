@@ -114,6 +114,19 @@ void test("rigid end zones are rejected when the refined model assumes full-heig
   );
 });
 
+void test("declared transverse walls remain outside the pinned refined model", () => {
+  const wall = model();
+  wall.geometry.transverseWallSpacing = 3000;
+  wall.design.transverseWallsQualified = true;
+  assert.equal(
+    new MasonryPierRefinedOutOfPlaneVerification().verify({
+      model: wall,
+      initialImperfectionMm: 0,
+    }).status,
+    "not-supported",
+  );
+});
+
 void test("zero design top compression has absolute capacity and null path multipliers", () => {
   const wall = model();
   wall.actions.axialForce = 0;

@@ -9,6 +9,14 @@ export {
 } from "./analysis/MasonryPierEquivalentFrameBuilder.js";
 export { NTC2018MasonryPierAnalysis } from "./analysis/NTC2018MasonryPierAnalysis.js";
 export { MasonryPierVerticalVerification } from "./checks/MasonryPierVerticalVerification.js";
+export {
+  MASONRY_PIER_DEFAULT_LOAD_FACTORS,
+  combineMasonryPierActions,
+  seedMasonryPierCharacteristicActions,
+  type MasonryPierCharacteristicActions,
+  type MasonryPierCombinedActions,
+  type MasonryPierLoadFactors,
+} from "./masonryPierActionCombination.js";
 export { MasonryPierRefinedOutOfPlaneVerification } from "./checks/MasonryPierRefinedOutOfPlaneVerification.js";
 export type {
   MasonryPierRefinedOptions,
@@ -19,6 +27,7 @@ export type {
 } from "./checks/MasonryPierRefinedOutOfPlaneVerification.js";
 export {
   MasonryPierModel,
+  minimumMasonryPierConstructionEccentricity,
   type MasonryPierActions,
   type MasonryPierActionsInput,
   type MasonryPierDesign,

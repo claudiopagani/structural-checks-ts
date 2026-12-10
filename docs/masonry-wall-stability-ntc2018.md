@@ -9,6 +9,7 @@ reduction is included at every section.
 import {
   MasonryPierModel,
   MasonryPierVerticalVerification,
+  combineMasonryPierActions,
 } from "structural-checks-ts/applications/masonry-piers";
 
 const units = { force: "N", length: "mm" } as const;
@@ -47,6 +48,13 @@ const wall = new MasonryPierModel({
 const result = new MasonryPierVerticalVerification().verify({ model: wall });
 ```
 
+For a fundamental ULS combination, `combineMasonryPierActions` accepts characteristic `g1`, `g2`,
+`qk`, and `transverseCharacteristicPressure` in consistent units. Its default unfavorable A1 factors
+are 1.3, 1.5, 1.5, and 1.5 respectively (NTC 2018 § 2.5.3 and Table 2.6.I). Pass explicit factors
+when the selected action combination requires different values. The returned `axialForce` and
+`transversePressure` are design actions for the model. The API does not select the governing
+combination or classify an action as favorable.
+
 The model converts explicit input units to N and mm. Material stress is force per length squared;
 unit weight is force per length cubed; uniform pressure is force per length squared. Positive
 `axialForce` and vertical-load components mean compression unless an explicit axial-force convention
@@ -72,15 +80,26 @@ masonry also requires an explicit confidence factor. The selected strength, part
 confidence factor must reflect the engineering assessment and the applicable construction. For Table
 4.5.II selection, assign `executionClass`, `elementCategory`, and `mortarSpecification`; the
 verifier then derives `gammaM` and rejects a conflicting override. A wall unit weight is required
-because the check includes wall self-weight. Reduction of `rho` below one requires documented
-transverse-wall eligibility through `design.transverseRestraint`; spacing alone does not establish
-the restraint.
+because the check includes wall self-weight. Reduction of `rho` below one requires either documented
+transverse-wall eligibility through `design.transverseRestraint` or an explicit
+`design.transverseWallsQualified: true` attestation by the caller that both transverse walls meet
+the requirements of Table 4.5.IV. Spacing alone does not establish the restraint. The two forms of
+evidence are mutually exclusive. The simplified attestation does not document individual wall
+dimensions or openings and must be supported by the engineering assessment outside this model. The
+refined pinned full-height verifier does not represent transverse restraint and reports it as
+`not-supported` for either form of evidence.
 
 The result uses `not-analyzed` for missing required data, `not-supported` when the simplified method
 or tabulated domain cannot be used, `not-verified` when an evaluated resistance is below demand, and
 `ok` when all checked sections pass. `outputs.sections` contains the section forces, eccentricities,
 factors and axial resistances. `metadata.normativeReferences` records the canonical sources.
 `normativeConformityClaimed` is false.
+
+The sections also expose `eccentricityRatio = 6e/t` and `reducedStrength = Φ fd`;
+`eccentricities.ev` is the transverse eccentricity at the maximum-moment section.
+`topToMinimumResistance` is an informative strict comparison of the top axial force with the
+smallest section resistance. The actual verification status continues to use each section's local
+axial force and resistance.
 
 This calculation addresses compression and out-of-plane stability with the conventional longitudinal
 reduction. In-plane shear, local concentrated loads, seismic local mechanisms, and other ultimate
