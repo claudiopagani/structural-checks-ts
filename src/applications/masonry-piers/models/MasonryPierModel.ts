@@ -7,6 +7,11 @@ import {
 
 const INTERNAL_UNITS: UnitSystem = { force: "N", length: "mm" };
 
+/** Circolare 2019 § C4.5.6.2: minimum execution-tolerance eccentricity. */
+export function minimumMasonryPierConstructionEccentricity(height: number): number {
+  return height / 200;
+}
+
 type JsonObject = Record<string, unknown>;
 
 export interface MasonryPierGeometryInput {
@@ -128,6 +133,8 @@ export interface MasonryPierDesignInput {
   unitWeight?: number | null;
   w?: number | null;
   transverseRestraint?: MasonryPierTransverseRestraintInput | null;
+  /** Caller attests that both transverse walls satisfy NTC 2018 Table 4.5.IV prerequisites. */
+  transverseWallsQualified?: boolean;
   reductionTableScheme?: string;
 }
 
@@ -210,6 +217,7 @@ export interface MasonryPierDesign {
   constructionEccentricity: number | null;
   unitWeight: number | null;
   transverseRestraint: MasonryPierTransverseRestraint | null;
+  transverseWallsQualified: boolean;
   reductionTableScheme: string;
 }
 
@@ -521,6 +529,15 @@ export class MasonryPierModel {
       throw new Error("actions.outOfPlaneMomentHeight must be within the wall height.");
     }
     const transverseRestraint = design.transverseRestraint;
+    if (
+      design.transverseWallsQualified !== undefined &&
+      typeof design.transverseWallsQualified !== "boolean"
+    ) {
+      throw new Error("design.transverseWallsQualified must be a boolean.");
+    }
+    if (design.transverseWallsQualified && transverseRestraint != null) {
+      throw new Error("Use either design.transverseWallsQualified or design.transverseRestraint.");
+    }
     if (transverseRestraint != null) {
       if (
         typeof transverseRestraint.restrainedWallHasOpenings !== "boolean" ||
@@ -635,6 +652,7 @@ export class MasonryPierModel {
               effectiveConnections: transverseRestraint.effectiveConnections,
               walls: convertedTransverseWalls,
             },
+      transverseWallsQualified: design.transverseWallsQualified === true,
       reductionTableScheme: normalizeReductionTableScheme(design.reductionTableScheme),
     };
     this.idealization = {
@@ -743,7 +761,10 @@ export class MasonryPierModel {
   }
 
   public resolvedConstructionEccentricity(): number {
-    return this.design.constructionEccentricity ?? this.geometry.height / 200;
+    return (
+      this.design.constructionEccentricity ??
+      minimumMasonryPierConstructionEccentricity(this.geometry.height)
+    );
   }
 
   public resolvedLateralRestraintFactor(): number {
@@ -752,15 +773,16 @@ export class MasonryPierModel {
     if (
       !isFiniteNumber(spacing) ||
       spacing <= 0 ||
-      restraint == null ||
-      restraint.restrainedWallHasOpenings ||
-      !restraint.effectiveConnections ||
-      restraint.walls.some(
-        (wall) =>
-          wall.thickness < 200 ||
-          wall.length + this.geometry.thickness / 2 < this.geometry.height / 5 ||
-          (wall.openingSetback !== null && wall.openingSetback < this.geometry.height / 5),
-      )
+      (!this.design.transverseWallsQualified &&
+        (restraint == null ||
+          restraint.restrainedWallHasOpenings ||
+          !restraint.effectiveConnections ||
+          restraint.walls.some(
+            (wall) =>
+              wall.thickness < 200 ||
+              wall.length + this.geometry.thickness / 2 < this.geometry.height / 5 ||
+              (wall.openingSetback !== null && wall.openingSetback < this.geometry.height / 5),
+          )))
     ) {
       return 1;
     }

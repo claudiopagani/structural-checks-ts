@@ -5,6 +5,9 @@ import test from "node:test";
 import {
   MasonryPierModel,
   MasonryPierVerticalVerification,
+  combineMasonryPierActions,
+  minimumMasonryPierConstructionEccentricity,
+  seedMasonryPierCharacteristicActions,
   type MasonryPierModelOptions,
 } from "structural-checks-ts/applications/masonry-piers";
 import {
@@ -99,9 +102,17 @@ void test("top, bottom and mid-height use their actual axial forces and table fa
   close(middle.phi as number, 0.71);
   close(top.phiL as number, 1);
   close(top.axialResistance as number, 457500);
+  close(top.eccentricityRatio as number, 0.5);
+  close(top.reducedStrength as number, 1.525);
   close(bottom.axialResistance as number, 532500);
   close(middle.axialResistance as number, 532500);
   assert.equal(result.outputs.governingSection, "masonry-wall-compression-top");
+  assert.deepEqual(result.outputs.topToMinimumResistance, {
+    demand: 200000,
+    capacity: 457500,
+    ok: true,
+  });
+  close((result.outputs.eccentricities as { ev: number }).ev, 0);
   assert.equal(result.metadata.schemaVersion, "2.0.0");
   assert.equal(result.metadata.normativeConformityClaimed, false);
   assert.ok(Array.isArray(result.metadata.normativeReferences));
@@ -124,6 +135,37 @@ void test("uniform out-of-plane pressure contributes its pinned-wall maximum mom
   close((result.outputs.actions as { outOfPlaneMoment: number }).outOfPlaneMoment, 1125000);
   close(middle.heightFromBase as number, 1500);
   close(middle.eccentricityOutOfPlane as number, 12.5 + 1125000 / 208100, 1e-6);
+  close((result.outputs.eccentricities as { ev: number }).ev, 1125000 / 208100, 1e-6);
+});
+
+void test("fundamental combination API uses the supplied factors and preserves a seeded design action", () => {
+  close(minimumMasonryPierConstructionEccentricity(3000), 15);
+  assert.deepEqual(
+    combineMasonryPierActions({
+      g1: 100,
+      g2: 20,
+      qk: 10,
+      transverseCharacteristicPressure: 2,
+    }),
+    { axialForce: 175, transversePressure: 3 },
+  );
+  const design = { axialForce: 175, transversePressure: 3 };
+  const seeded = seedMasonryPierCharacteristicActions(design);
+  const restored = combineMasonryPierActions(seeded);
+  close(restored.axialForce, design.axialForce);
+  close(restored.transversePressure, design.transversePressure);
+  assert.equal(
+    combineMasonryPierActions(
+      {
+        g1: 0,
+        g2: 0,
+        qk: 0,
+        transverseCharacteristicPressure: -2,
+      },
+      { gammaG1: 1.3, gammaG2: 1.5, gammaQ: 0, gammaTransverse: 0 },
+    ).transversePressure,
+    0,
+  );
 });
 
 void test("the wall self-weight uses its assigned design-combination factor", () => {
@@ -196,6 +238,22 @@ void test("rho below one requires both eligible transverse walls", () => {
   });
   close((withEvidence.outputs.stability as { rho: number }).rho, 0.5);
   close(section(withEvidence, "top").phi as number, 0.71);
+  const withDeclaration = new MasonryPierVerticalVerification().verify({
+    model: model({
+      geometry,
+      design: {
+        scope: "existing",
+        gammaM: 2,
+        confidenceFactor: 1.2,
+        transverseWallsQualified: true,
+      },
+    }),
+  });
+  close((withDeclaration.outputs.stability as { rho: number }).rho, 0.5);
+  assert.equal(
+    withDeclaration.warnings.some((warning) => String(warning).includes("spacing alone")),
+    false,
+  );
 });
 
 void test("missing inputs and table violations never produce a resistance verdict", () => {

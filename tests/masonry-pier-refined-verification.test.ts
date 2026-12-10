@@ -33,7 +33,7 @@ void test("refined wall reports capacity and stable design state separately", ()
     maxEvaluations: 140,
   });
   assert.equal(result.status, "ok");
-  assert.equal(result.metadata.schemaVersion, "2.0.0");
+  assert.equal(result.metadata.schemaVersion, "2.1.0");
   assert.equal(result.outputs.numerical?.maxEvaluations, 140);
   assert.equal(result.metadata.normativeConformityClaimed, false);
   assert.equal(result.checks.length, 2);
@@ -46,6 +46,10 @@ void test("refined wall reports capacity and stable design state separately", ()
   assert.ok(Array.isArray(designState.stations));
   assert.ok(Array.isArray(upperStableState.stations));
   assert.ok(Array.isArray(lowerStableState.stations));
+  assert.equal(designState.nodes.length, 9);
+  assert.equal(designState.nodes[0]?.heightFromBase, 0);
+  assert.equal(designState.nodes.at(-1)?.heightFromBase, 3000);
+  assert.ok(designState.nodes.every((node) => node.status === "resolved"));
   assert.ok((result.capacity as number) > (result.demand as number));
   const designStation = designState.stations[0]!;
   const z = designStation.heightFromBase;
@@ -104,6 +108,19 @@ void test("rigid end zones are rejected when the refined model assumes full-heig
   assert.equal(
     new MasonryPierRefinedOutOfPlaneVerification().verify({
       model: overridden,
+      initialImperfectionMm: 0,
+    }).status,
+    "not-supported",
+  );
+});
+
+void test("declared transverse walls remain outside the pinned refined model", () => {
+  const wall = model();
+  wall.geometry.transverseWallSpacing = 3000;
+  wall.design.transverseWallsQualified = true;
+  assert.equal(
+    new MasonryPierRefinedOutOfPlaneVerification().verify({
+      model: wall,
       initialImperfectionMm: 0,
     }).status,
     "not-supported",
