@@ -2,6 +2,19 @@
 
 All notable public changes are recorded here.
 
+## 0.3.1
+
+- Added the NTC 2018 hinged masonry-wall compression and out-of-plane stability verification with
+  section-specific axial forces, tabulated reduction factors, and structured normative references.
+- Added a refined out-of-plane masonry-wall equilibrium and capacity analysis, including compression
+  states recovered at every mesh node from base to top. Unresolved nodes retain explicit null
+  values.
+- Exposed public masonry-pier APIs for characteristic-action combination, construction-tolerance
+  eccentricity, qualified transverse-wall declarations, and the values used in the three-station
+  resistance report.
+- Corrected an obsolete NTC shear reference. The new wall methods document their applicability and
+  do not claim general normative conformity.
+
 ## 0.3.0
 
 - Restored deformable bonded-layer forces as real compatibility-based contributions to nonlinear
