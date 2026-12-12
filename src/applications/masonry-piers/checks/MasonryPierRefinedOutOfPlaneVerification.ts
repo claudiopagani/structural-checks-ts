@@ -14,6 +14,8 @@ export interface MasonryPierRefinedOptions {
   model: MasonryPierModel | ConstructorParameters<typeof MasonryPierModel>[0];
   /** Signed initial sine-shaped crookedness amplitude in mm. */
   initialImperfectionMm: number;
+  /** Signed eccentricity of the total base axial resultant, in mm. */
+  bottomResultantEccentricityMm?: number;
   elementCount?: number;
   forceTolerance?: number;
   maxEvaluations?: number;
@@ -87,6 +89,7 @@ export interface MasonryPierRefinedOutputs extends Record<string, unknown> {
   actions: {
     topAxialForce: number;
     topEccentricity: number;
+    bottomResultantEccentricity: number;
     uniformPressure: number;
     selfWeightFactor: number;
     initialImperfection: number;
@@ -126,6 +129,8 @@ function compactState(
     topForceScale: number;
     designTopForce: number;
     topEccentricity: number;
+    bottomResultantEccentricity: number;
+    totalWeight: number;
     pressure: number;
     width: number;
     height: number;
@@ -152,6 +157,9 @@ function compactState(
       moment: station.moment,
       appliedFirstOrderMoment:
         (topForce * applied.topEccentricity * station.heightFromBase) / applied.height +
+        (topForce + applied.totalWeight) *
+          applied.bottomResultantEccentricity *
+          (1 - station.heightFromBase / applied.height) +
         (applied.pressure *
           applied.width *
           station.heightFromBase *
@@ -173,6 +181,9 @@ function compactState(
       moment: node.section?.moment ?? null,
       appliedFirstOrderMoment:
         (topForce * applied.topEccentricity * node.heightFromBase) / applied.height +
+        (topForce + applied.totalWeight) *
+          applied.bottomResultantEccentricity *
+          (1 - node.heightFromBase / applied.height) +
         (applied.pressure *
           applied.width *
           node.heightFromBase *
@@ -221,7 +232,7 @@ export class MasonryPierRefinedOutOfPlaneVerification {
     const metadata = withNormativeReferences(
       {
         modelId: model.id,
-        schemaVersion: "2.1.0",
+        schemaVersion: "2.2.0",
         method: "refined-out-of-plane-elastoplastic-beam-column",
         normativeConformityClaimed: false,
       },
@@ -237,6 +248,7 @@ export class MasonryPierRefinedOutOfPlaneVerification {
       "No tensile stress, elastic-perfectly plastic compression and unlimited compressive ductility.",
       "The supplied initial imperfection is a sine-shaped, stress-free geometry.",
       "Wind and factored wall self-weight remain fixed while the top axial force increases.",
+      "The signed base eccentricity applies to the total base axial resultant, including fixed factored self-weight.",
     ];
     const unavailable = (
       status: "not-analyzed" | "not-supported",
@@ -305,6 +317,12 @@ export class MasonryPierRefinedOutOfPlaneVerification {
       return unavailable(
         "not-analyzed",
         "A finite signed initial imperfection, including zero, is required.",
+      );
+    }
+    if (!Number.isFinite(options.bottomResultantEccentricityMm ?? 0)) {
+      return unavailable(
+        "not-analyzed",
+        "A finite signed total-base eccentricity, including zero, is required.",
       );
     }
     const elasticModulus = model.resolvedElasticModulus();
@@ -402,6 +420,7 @@ export class MasonryPierRefinedOutOfPlaneVerification {
       section,
       topAxialForce: model.compressiveAxialForce(),
       topEccentricity: actions.outOfPlaneVerticalLoadEccentricity,
+      bottomResultantEccentricity: options.bottomResultantEccentricityMm ?? 0,
       uniformPressure: actions.outOfPlaneUniformPressure,
       designUnitWeight: unitWeight * actions.selfWeightFactor,
       initialImperfection: options.initialImperfectionMm,
@@ -423,6 +442,13 @@ export class MasonryPierRefinedOutOfPlaneVerification {
       topForceScale: Math.max(1, model.compressiveAxialForce()),
       designTopForce: model.compressiveAxialForce(),
       topEccentricity: actions.outOfPlaneVerticalLoadEccentricity,
+      bottomResultantEccentricity: options.bottomResultantEccentricityMm ?? 0,
+      totalWeight:
+        unitWeight *
+        actions.selfWeightFactor *
+        geometry.length *
+        geometry.thickness *
+        geometry.height,
       pressure: actions.outOfPlaneUniformPressure,
       width: geometry.length,
       height: geometry.height,
@@ -433,6 +459,7 @@ export class MasonryPierRefinedOutOfPlaneVerification {
       actions: {
         topAxialForce: model.compressiveAxialForce(),
         topEccentricity: actions.outOfPlaneVerticalLoadEccentricity,
+        bottomResultantEccentricity: options.bottomResultantEccentricityMm ?? 0,
         uniformPressure: actions.outOfPlaneUniformPressure,
         selfWeightFactor: actions.selfWeightFactor,
         initialImperfection: options.initialImperfectionMm,

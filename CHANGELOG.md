@@ -2,6 +2,15 @@
 
 All notable public changes are recorded here.
 
+## 0.3.2
+
+- Added signed eccentricity of the total axial resultant at the refined wall base. Its applied
+  couple includes fixed factored self-weight and is updated as the top force changes during the
+  capacity search; first-order moment outputs include the same end action.
+- Renamed the previously unused frame input `bottomEccentricity` to `bottomResultantEccentricity` to
+  make its load definition explicit. The refined result schema is `2.2.0`. The default zero
+  eccentricity preserves previous calculations.
+
 ## 0.3.1
 
 - Added the NTC 2018 hinged masonry-wall compression and out-of-plane stability verification with

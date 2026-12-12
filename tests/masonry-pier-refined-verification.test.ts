@@ -33,7 +33,7 @@ void test("refined wall reports capacity and stable design state separately", ()
     maxEvaluations: 140,
   });
   assert.equal(result.status, "ok");
-  assert.equal(result.metadata.schemaVersion, "2.1.0");
+  assert.equal(result.metadata.schemaVersion, "2.2.0");
   assert.equal(result.outputs.numerical?.maxEvaluations, 140);
   assert.equal(result.metadata.normativeConformityClaimed, false);
   assert.equal(result.checks.length, 2);
@@ -76,6 +76,46 @@ void test("refined wall reports capacity and stable design state separately", ()
       ),
     ),
   );
+});
+
+void test("signed total-base eccentricity reaches the base and includes factored self-weight", () => {
+  const eccentricity = -12;
+  const result = new MasonryPierRefinedOutOfPlaneVerification().verify({
+    model: model(),
+    initialImperfectionMm: 0,
+    bottomResultantEccentricityMm: eccentricity,
+    elementCount: 16,
+    forceTolerance: 100,
+  });
+  assert.equal(result.status, "ok");
+  assert.equal(result.outputs.actions?.bottomResultantEccentricity, eccentricity);
+  const design = result.outputs.designState;
+  const upper = result.outputs.upperStableBoundaryState;
+  assert.ok(design);
+  assert.ok(upper);
+  const centered = new MasonryPierRefinedOutOfPlaneVerification().verify({
+    model: model(),
+    initialImperfectionMm: 0,
+    elementCount: 16,
+    forceTolerance: 100,
+  });
+  assert.equal(centered.status, "ok");
+  assert.ok(result.outputs.capacity?.maximumTopForce);
+  assert.ok(centered.outputs.capacity?.maximumTopForce);
+  assert.ok(
+    Math.abs(result.outputs.capacity.maximumTopForce - centered.outputs.capacity.maximumTopForce) >
+      100,
+  );
+  const weight = 0.000018 * 1000 * 300 * 3000;
+  for (const state of [design, upper]) {
+    const base = state.nodes[0]!;
+    const top = state.nodes.at(-1)!;
+    assert.equal(base.axialForce, state.topAxialForce + weight);
+    assert.ok(Math.abs(base.appliedFirstOrderMoment - base.axialForce * eccentricity) < 1e-8);
+    assert.ok(Math.abs(top.appliedFirstOrderMoment - state.topAxialForce * 10) < 1e-8);
+    assert.ok(base.moment !== null);
+    assert.ok(Math.abs(base.moment / base.axialForce - eccentricity) < 1);
+  }
 });
 
 void test("in-plane bending is explicitly outside the refined verification", () => {

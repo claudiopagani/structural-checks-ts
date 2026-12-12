@@ -12,7 +12,8 @@ export interface MasonryOutOfPlaneFrameInput {
   section: MasonryElastoplasticRectangularSection;
   topAxialForce: number;
   topEccentricity: number;
-  bottomEccentricity?: number;
+  /** Signed eccentricity of the total axial resultant at the base, in mm. */
+  bottomResultantEccentricity?: number;
   uniformPressure: number;
   designUnitWeight: number;
   initialImperfection?: number;
@@ -64,7 +65,7 @@ export class MasonryOutOfPlaneFrame {
     const resolved = {
       ...input,
       initialImperfection: input.initialImperfection ?? 0,
-      bottomEccentricity: input.bottomEccentricity ?? 0,
+      bottomResultantEccentricity: input.bottomResultantEccentricity ?? 0,
       elementCount: input.elementCount ?? 16,
     };
     if (resolved.units?.force !== "N" || resolved.units.length !== "mm") {
@@ -76,7 +77,7 @@ export class MasonryOutOfPlaneFrame {
       !Number.isFinite(resolved.topAxialForce) ||
       resolved.topAxialForce < 0 ||
       !Number.isFinite(resolved.topEccentricity) ||
-      !Number.isFinite(resolved.bottomEccentricity) ||
+      !Number.isFinite(resolved.bottomResultantEccentricity) ||
       !Number.isFinite(resolved.uniformPressure) ||
       !Number.isFinite(resolved.designUnitWeight) ||
       resolved.designUnitWeight < 0 ||
@@ -194,7 +195,7 @@ export class MasonryOutOfPlaneFrame {
       section,
       topAxialForce,
       topEccentricity,
-      bottomEccentricity,
+      bottomResultantEccentricity,
       uniformPressure,
       designUnitWeight,
       initialImperfection,
@@ -268,8 +269,9 @@ export class MasonryOutOfPlaneFrame {
     const topRotation = 2 * elementCount + 1;
     residual[topRotation]! += multiplier * topAxialForce * topEccentricity;
     scalableDerivative[topRotation]! += topAxialForce * topEccentricity;
-    residual[1]! -= multiplier * topAxialForce * bottomEccentricity;
-    scalableDerivative[1]! -= topAxialForce * bottomEccentricity;
+    const baseAxialForce = multiplier * topAxialForce + designUnitWeight * area * height;
+    residual[1]! -= baseAxialForce * bottomResultantEccentricity;
+    scalableDerivative[1]! -= topAxialForce * bottomResultantEccentricity;
     const freeResidual = this.freeDofs.map((index) => residual[index]!);
     const freeTangent = this.freeDofs.map((row) =>
       this.freeDofs.map((column) => tangent[row]![column]!),

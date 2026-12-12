@@ -69,6 +69,52 @@ void test("self-weight gives distinct element axial forces including zero top lo
   assert.equal(result.nodes?.at(-1)?.section, null);
 });
 
+void test("base couple follows the total base resultant while self-weight remains fixed", () => {
+  const topForce = 200000;
+  const height = 3000;
+  const unitWeight = 0.000018;
+  const eccentricity = -12;
+  const common = {
+    units,
+    height,
+    section,
+    topAxialForce: topForce,
+    topEccentricity: 0,
+    uniformPressure: 0,
+    designUnitWeight: unitWeight,
+    elementCount: 8,
+  };
+  const centered = new MasonryOutOfPlaneFrame(common);
+  const eccentric = new MasonryOutOfPlaneFrame({
+    ...common,
+    bottomResultantEccentricity: eccentricity,
+  });
+  const weight = unitWeight * section.width * section.thickness * height;
+  for (const multiplier of [0.5, 1, 1.5]) {
+    const zero = centered.evaluate(centered.initialCoordinates(), multiplier);
+    const shifted = eccentric.evaluate(eccentric.initialCoordinates(), multiplier);
+    const bottomRotation = eccentric.freeDofs.indexOf(1);
+    assert.ok(bottomRotation >= 0);
+    assert.ok(
+      Math.abs(
+        shifted.residual[bottomRotation]! -
+          zero.residual[bottomRotation]! +
+          (multiplier * topForce + weight) * eccentricity,
+      ) < 1e-8,
+    );
+    assert.ok(
+      Math.abs(
+        shifted.scalableDerivative[bottomRotation]! -
+          zero.scalableDerivative[bottomRotation]! +
+          topForce * eccentricity,
+      ) < 1e-8,
+    );
+    for (let index = 0; index < shifted.residual.length; index += 1) {
+      if (index !== bottomRotation) assert.equal(shifted.residual[index], zero.residual[index]);
+    }
+  }
+});
+
 void test("global tangent detects Euler bifurcation of a centered pinned member", () => {
   const rigidity = (2000 * 1000 * 300 ** 3) / 12;
   const euler = (Math.PI ** 2 * rigidity) / 3000 ** 2;
