@@ -70,6 +70,13 @@ describe the same global limit state; they are not independent sectional reducti
 result quantities use the declared N-mm unit system: stress and pressure are in N/mm², unit weight
 in N/mm³, moment in Nmm, and curvature in 1/mm.
 
+The result also reports every mesh node, including the base and top. Nodal displacement comes from
+the solved frame, while nodal moment is recovered from the applied end couples, the uniform lateral
+load and `N(z)` times the displaced centerline. The section law is inverted at that moment to report
+nodal curvature, compressed interval and stress. A node outside the section's moment capacity is
+reported as unresolved. Nodal sections are a post-processing recovery; the nonlinear equilibrium and
+capacity search still integrate the section response at the interior Gauss points.
+
 `ok` requires a stable design state and certified upper and lower boundaries on its branch. Physical
 instability or an axial section limit at the design point gives `not-verified`. Numerical
 uncertainty gives `not-analyzed` with no published capacity. Nonzero in-plane bending gives

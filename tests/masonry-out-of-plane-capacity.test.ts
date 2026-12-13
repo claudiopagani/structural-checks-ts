@@ -78,6 +78,37 @@ void test("fixed wind and self-weight yield a lower and upper stable-load bounda
   assert.ok(Math.abs(result.phiBase! - (result.maximumTopForce! + 16200) / 1800000) < 1e-10);
 });
 
+void test("lower stability boundary keeps the applied top eccentricity in recovered nodes", () => {
+  const result = new MasonryOutOfPlaneCapacity({
+    units,
+    height: 3000,
+    section: new MasonryElastoplasticRectangularSection({
+      units,
+      width: 1000,
+      thickness: 300,
+      material: new MasonryElasticNoTensionLaw({
+        units,
+        elasticModulus: 1800,
+        compressiveStrength: 5 / 3,
+      }),
+    }),
+    topAxialForce: 90000,
+    topEccentricity: 75,
+    uniformPressure: 0.0011,
+    designUnitWeight: 0.0000234,
+    initialImperfection: 4,
+    elementCount: 12,
+  }).solve({ forceTolerance: 100, maxEvaluations: 80 });
+  assert.equal(result.lowerContinuation?.status, "found");
+  const nodes = result.lowerContinuation?.stable.nodes;
+  assert.equal(nodes?.length, 13);
+  const top = nodes?.at(-1);
+  assert.equal(top?.status, "resolved");
+  assert.ok(top?.section);
+  assert.ok(Math.abs(top.section.moment / top.axialForce - 75) < 1e-6);
+  assert.ok(nodes?.every((node) => node.status === "resolved"));
+});
+
 void test("zero design axial force has an absolute capacity and no multiplier", () => {
   const result = new MasonryOutOfPlaneCapacity({
     units,

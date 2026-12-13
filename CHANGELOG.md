@@ -2,6 +2,14 @@
 
 All notable public changes are recorded here.
 
+## 0.3.3
+
+- Recover masonry wall node moments from the applied end couples, transverse load, and second-order
+  deflection, then evaluate the no-tension section at that moment. This removes spurious changes of
+  sign in nodal compression states near a stable-load boundary while retaining the Gauss-point
+  equilibrium solve and capacity search.
+- Mark a node as a section limit when its equilibrium moment exceeds the section's moment capacity.
+
 ## 0.3.2
 
 - Added signed eccentricity of the total axial resultant at the refined wall base. Its applied

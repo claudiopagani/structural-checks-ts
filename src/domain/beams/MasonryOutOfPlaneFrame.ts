@@ -29,7 +29,7 @@ export interface MasonryFrameStation {
   section: MasonryElastoplasticSectionState;
 }
 
-/** Recovery at mesh nodes; internal curvature is the average of the two one-sided element values. */
+/** Recovery at mesh nodes from the equilibrium moment and the section law. */
 export interface MasonryFrameNode {
   heightFromBase: number;
   axialForce: number;
@@ -98,6 +98,39 @@ export class MasonryOutOfPlaneFrame {
     return this.freeDofs.map(() => 0);
   }
 
+  private recoverSectionAtMoment(
+    axialForce: number,
+    targetMoment: number,
+  ): MasonryElastoplasticSectionState | null {
+    const section = this.input.section;
+    const limit = section.plasticMomentCapacity(axialForce);
+    if (Math.abs(targetMoment) >= limit) return null;
+    if (Math.abs(targetMoment) <= 1e-8) return section.evaluate(axialForce, 0);
+
+    const sign = Math.sign(targetMoment);
+    const inertia = (section.width * section.thickness ** 3) / 12;
+    const elasticRigidity = section.material.elasticModulus * inertia;
+    let lower = 0;
+    let upper = Math.max(1e-12, Math.abs(targetMoment) / elasticRigidity);
+    let bracketed = false;
+    for (let iteration = 0; iteration < 64; iteration += 1) {
+      if (sign * section.evaluate(axialForce, sign * upper).moment >= Math.abs(targetMoment)) {
+        bracketed = true;
+        break;
+      }
+      upper *= 2;
+    }
+    if (!bracketed)
+      throw new Error("Masonry node moment recovery could not bracket the section response.");
+    for (let iteration = 0; iteration < 48; iteration += 1) {
+      const middle = (lower + upper) / 2;
+      if (sign * section.evaluate(axialForce, sign * middle).moment < Math.abs(targetMoment))
+        lower = middle;
+      else upper = middle;
+    }
+    return section.evaluate(axialForce, (sign * (lower + upper)) / 2);
+  }
+
   /** Post-process a solved displacement field without changing Gauss integration or equilibrium. */
   public recoverNodes(coordinates: readonly number[], multiplier: number): MasonryFrameNode[] {
     if (
@@ -107,14 +140,26 @@ export class MasonryOutOfPlaneFrame {
     ) {
       throw new Error("Masonry node recovery requires valid coordinates and load multiplier.");
     }
-    const { height, section, topAxialForce, designUnitWeight, initialImperfection, elementCount } =
-      this.input;
+    const {
+      height,
+      section,
+      topAxialForce,
+      topEccentricity,
+      bottomResultantEccentricity,
+      uniformPressure,
+      designUnitWeight,
+      initialImperfection,
+      elementCount,
+    } = this.input;
     const full = new Array<number>(2 * (elementCount + 1)).fill(0);
     this.freeDofs.forEach((fullIndex, index) => {
       full[fullIndex] = coordinates[index]!;
     });
     const length = height / elementCount;
     const area = section.width * section.thickness;
+    const topForce = multiplier * topAxialForce;
+    const totalWeight = designUnitWeight * area * height;
+    const lineLoad = uniformPressure * section.width;
     return Array.from({ length: elementCount + 1 }, (_, node): MasonryFrameNode => {
       const z = node * length;
       const curvatures: number[] = [];
@@ -132,22 +177,33 @@ export class MasonryOutOfPlaneFrame {
           ),
         );
       }
-      const curvature = curvatures.reduce((sum, value) => sum + value, 0) / curvatures.length;
-      const axialForce = multiplier * topAxialForce + designUnitWeight * area * (height - z);
+      const geometricCurvature =
+        curvatures.reduce((sum, value) => sum + value, 0) / curvatures.length;
+      const axialForce = topForce + designUnitWeight * area * (height - z);
       const deflection = full[2 * node]! + initialImperfection * Math.sin((Math.PI * z) / height);
-      const status =
+      const firstOrderMoment =
+        (topForce * topEccentricity * z) / height +
+        (topForce + totalWeight) * bottomResultantEccentricity * (1 - z / height) +
+        (lineLoad * z * (height - z)) / 2;
+      const targetMoment = firstOrderMoment + axialForce * deflection;
+      if (!Number.isFinite(targetMoment))
+        throw new Error("Masonry node equilibrium moment is not finite.");
+      let status: MasonryFrameNode["status"] =
         axialForce <= 0
           ? "zero-axial"
           : axialForce >= section.axialCapacity
             ? "section-limit"
             : "resolved";
+      const recoveredSection =
+        status === "resolved" ? this.recoverSectionAtMoment(axialForce, targetMoment) : null;
+      if (status === "resolved" && recoveredSection === null) status = "section-limit";
       return {
         heightFromBase: z,
         axialForce,
         deflection,
-        curvature,
+        curvature: recoveredSection?.curvature ?? geometricCurvature,
         status,
-        section: status === "resolved" ? section.evaluate(axialForce, curvature) : null,
+        section: recoveredSection,
       };
     });
   }

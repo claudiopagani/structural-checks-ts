@@ -69,6 +69,65 @@ void test("self-weight gives distinct element axial forces including zero top lo
   assert.equal(result.nodes?.at(-1)?.section, null);
 });
 
+void test("recovered node moments satisfy the applied boundary couples and section equilibrium", () => {
+  const frame = new MasonryOutOfPlaneFrame({
+    units,
+    height: 3000,
+    section: new MasonryElastoplasticRectangularSection({
+      units,
+      width: 1000,
+      thickness: 300,
+      material: new MasonryElasticNoTensionLaw({
+        units,
+        elasticModulus: 1800,
+        compressiveStrength: 5 / 3,
+      }),
+    }),
+    topAxialForce: 90000,
+    topEccentricity: 75,
+    bottomResultantEccentricity: -10,
+    uniformPressure: 0.0011,
+    designUnitWeight: 0.0000234,
+    initialImperfection: 4,
+    elementCount: 12,
+  });
+  const result = frame.solve();
+  assert.equal(result.status, "stable");
+  assert.equal(result.nodes?.length, 13);
+  const totalWeight =
+    frame.input.designUnitWeight *
+    frame.input.section.width *
+    frame.input.section.thickness *
+    frame.input.height;
+  for (const node of result.nodes ?? []) {
+    assert.equal(node.status, "resolved");
+    const z = node.heightFromBase;
+    const firstOrderMoment =
+      (frame.input.topAxialForce * frame.input.topEccentricity * z) / frame.input.height +
+      (frame.input.topAxialForce + totalWeight) *
+        frame.input.bottomResultantEccentricity *
+        (1 - z / frame.input.height) +
+      (frame.input.uniformPressure * frame.input.section.width * z * (frame.input.height - z)) / 2;
+    const expected = firstOrderMoment + node.axialForce * node.deflection;
+    assert.ok(
+      Math.abs(node.section!.moment - expected) < 1e-4,
+      `Node at ${z} mm: ${node.section!.moment} differs from ${expected}`,
+    );
+  }
+  assert.ok(
+    Math.abs(
+      (result.nodes?.[0]?.section?.moment ?? Number.NaN) -
+        (frame.input.topAxialForce + totalWeight) * frame.input.bottomResultantEccentricity,
+    ) < 1e-4,
+  );
+  assert.ok(
+    Math.abs(
+      (result.nodes?.at(-1)?.section?.moment ?? Number.NaN) -
+        frame.input.topAxialForce * frame.input.topEccentricity,
+    ) < 1e-4,
+  );
+});
+
 void test("base couple follows the total base resultant while self-weight remains fixed", () => {
   const topForce = 200000;
   const height = 3000;
