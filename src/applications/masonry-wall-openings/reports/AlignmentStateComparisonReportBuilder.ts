@@ -1,3 +1,4 @@
+import { isRecord } from "../../../core/validation.js";
 import {
   AlignmentStateComparisonMarkdownRenderer,
   type AlignmentStateComparisonReportCheck,
@@ -105,10 +106,6 @@ const sourceStringImplementation: (value: unknown) => string = String;
 
 function sourceString(value: unknown): string {
   return sourceStringImplementation(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isUnknownFunction(

@@ -1,5 +1,11 @@
+import { errorMessage } from "../../core/validation.js";
 import { DenseLinearSolver } from "../math/DenseLinearSolver.js";
-import type { NumericMatrix, NumericVector } from "../math/arrayLinearAlgebra.js";
+import {
+  maxAbs,
+  multiplyMatrixVector,
+  type NumericMatrix,
+  type NumericVector,
+} from "../math/arrayLinearAlgebra.js";
 import { assertExplicitUnitSystem, type UnitSystemInput } from "../units/UnitSystem.js";
 import { DeepFoundationModel, type DeepFoundationModelInput } from "./DeepFoundationModel.js";
 import {
@@ -233,10 +239,6 @@ function result({
   return { status, summary, outputs, warnings, assumptions, metadata };
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : Object.prototype.toString.call(error);
 }
@@ -288,16 +290,6 @@ function zeroVector(size: number): NumericVector {
 
 function zeroMatrix(size: number): NumericMatrix {
   return Array.from({ length: size }, () => zeroVector(size));
-}
-
-function matrixVector(matrix: NumericMatrix, vector: NumericVector): NumericVector {
-  return matrix.map((row) =>
-    row.reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0),
-  );
-}
-
-function maxAbs(values: NumericVector): number {
-  return values.reduce((maximum, value) => Math.max(maximum, Math.abs(value)), 0);
 }
 
 function addUnique(values: number[], candidate: number, tolerance = TOLERANCE): void {
@@ -519,7 +511,7 @@ function evaluateSystem({
   curvesByLayer: Record<string, LateralPileLayerCurve>;
 }): SystemEvaluation {
   const tangentStiffness = beamStiffness.map((row) => [...row]);
-  const internalForce = matrixVector(beamStiffness, displacements);
+  const internalForce = multiplyMatrixVector(beamStiffness, displacements);
   const springResponses = nodeContributions.map((contributions, nodeIndex) => {
     const displacement = displacements[2 * nodeIndex] ?? 0;
     const evaluated = contributions.map((contribution) => {
@@ -937,7 +929,7 @@ function elementResponses({
     const localDisplacements = indices.map((dof) => displacements[dof] ?? 0);
     const localStiffness = elementStiffnesses[index];
     if (!localStiffness) throw new Error("The p-y mesh contains an incomplete element stiffness.");
-    const endForces = matrixVector(localStiffness, localDisplacements);
+    const endForces = multiplyMatrixVector(localStiffness, localDisplacements);
     const startNode = mesh.nodes[element.startNodeIndex];
     if (!startNode) throw new Error("The p-y element references an unknown start node.");
     const sectionForces = [0, element.length].map(

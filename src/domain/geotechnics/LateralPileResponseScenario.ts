@@ -1,3 +1,4 @@
+import { finite, positive } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -215,18 +216,6 @@ function isLateralPileEndRestraint(value: unknown): value is LateralPileEndRestr
 
 function isLateralPileSoilResponseModel(value: unknown): value is LateralPileSoilResponseModel {
   return value === "assigned-py-curves";
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function positive(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number <= 0) throw new Error(`${label} must be positive.`);
-  return number;
 }
 
 function positiveInteger(value: unknown, label: string): number {

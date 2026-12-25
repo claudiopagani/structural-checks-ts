@@ -1,6 +1,8 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 // Source path: src/norms/ntc2018/loads/ntc2018ImposedLoads.js.
 
+import { isRecord } from "../../../core/validation.js";
+import { cloneRecord, finiteNonNegative } from "../actionInputs.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -118,24 +120,6 @@ function cloneLoads(
 
 function cloneApplication(value: ImposedLoadApplication): ImposedLoadApplication {
   return structuredClone(value);
-}
-
-function cloneRecord(value: ReadonlyJsonRecord): JsonRecord {
-  const serialized = JSON.stringify(value);
-  if (serialized === undefined) {
-    throw new Error("Unable to clone a non-serializable value.");
-  }
-
-  const parsed: unknown = JSON.parse(serialized);
-  if (!isRecord(parsed)) {
-    throw new Error("Expected a serializable object.");
-  }
-
-  return parsed;
-}
-
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function fixed(
@@ -506,14 +490,6 @@ function definitionById(definitionId: unknown): NTC2018ImposedLoadDefinition {
   }
 
   return definition;
-}
-
-function finiteNonNegative(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(`${label} must be a finite non-negative number.`);
-  }
-
-  return value;
 }
 
 function requireDocumentation(documentation: unknown): asserts documentation is ReadonlyJsonRecord {

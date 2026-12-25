@@ -1,3 +1,4 @@
+import { isFiniteNumber } from "../../../core/validation.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -255,10 +256,6 @@ function isRecord(value: unknown): value is JsonObject {
 
 function isMaterialRecord(value: unknown): value is MasonryPierMaterialRecord {
   return isRecord(value);
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 function assertPositive(value: number | null | undefined, label: string): asserts value is number {

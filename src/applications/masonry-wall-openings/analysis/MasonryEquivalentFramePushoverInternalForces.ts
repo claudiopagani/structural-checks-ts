@@ -1,8 +1,11 @@
+import { isRecord } from "../../../core/validation.js";
 import { DenseLinearSolver } from "../../../domain/math/DenseLinearSolver.js";
 import type { DofNodeLike, DofRegistry } from "../../../domain/fem/DofRegistry.js";
 import {
   createZeroMatrix,
   createZeroVector,
+  multiplyMatrixVector,
+  subtractMatrices,
   type NumericMatrix,
   type NumericVector,
 } from "../../../domain/math/arrayLinearAlgebra.js";
@@ -196,10 +199,6 @@ const PLASTIC_GENERALIZED_DOF_DEFINITIONS: Readonly<
   }),
 });
 
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function isUnknownArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
 }
@@ -235,18 +234,6 @@ function multiplyMatrices(left: NumericMatrix, right: NumericMatrix): NumericMat
       right[0]?.map((_, column) =>
         leftRow.reduce((sum, value, index) => sum + value * (right[index]?.[column] ?? 0), 0),
       ) ?? [],
-  );
-}
-
-function multiplyMatrixVector(matrix: NumericMatrix, vector: NumericVector): NumericVector {
-  return matrix.map((row) =>
-    row.reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0),
-  );
-}
-
-function subtractMatrices(left: NumericMatrix, right: NumericMatrix): NumericMatrix {
-  return left.map((row, rowIndex) =>
-    row.map((value, columnIndex) => value - (right[rowIndex]?.[columnIndex] ?? 0)),
   );
 }
 

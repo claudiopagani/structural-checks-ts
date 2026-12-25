@@ -1,6 +1,7 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 // Source path: src/norms/ntc2018/materials/NTC2018ExistingMasonryMaterial.js.
 
+import { isRecord } from "../../../core/validation.js";
 import {
   ExistingMasonryMaterial,
   type ExistingMasonryMaterialJson,
@@ -91,10 +92,6 @@ function cloneForObjectSpread(value: unknown): Record<string, unknown> {
 function cloneArray(value: readonly unknown[]): unknown[] {
   const cloned = clone(value);
   return Array.isArray(cloned) ? cloned : [];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function selectionFlag(selection: unknown): unknown {

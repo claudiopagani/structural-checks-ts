@@ -1,3 +1,4 @@
+import { isFiniteNumber } from "../../core/validation.js";
 export const PRESSURE_DIAGRAM_2D_SCHEMA_VERSION = "geotechnical-pressure-diagram-2d/v1";
 
 type PressureComponent =
@@ -112,10 +113,6 @@ interface MutablePressureComponentResult {
 function finite(value: number, label: string): number {
   if (!Number.isFinite(value)) throw new Error(`${label} must be finite.`);
   return value;
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 function createEmptyIntegrationResults(): PressureIntegrationResults {

@@ -1,24 +1,18 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/domain/beams/XlamBeamSectionProvider.js.
 
-import type {
-  BeamMaterialLike,
-  BeamSectionLike,
-  BeamUnits,
-  ElasticBeamSectionProperties,
-} from "./ElasticBeamSectionProvider.js";
+import { isFiniteNumber } from "../../core/validation.js";
+import { assertPositive } from "../../core/results/checkUtils.js";
 import {
-  applySectionRotationToBeamProperties,
-  type BeamRotationProperties,
-  type SectionRotationInput,
-} from "./SectionRotation.js";
+  rotateProperties,
+  type ProviderBeamProperties,
+  type BeamMaterialLike,
+  type BeamSectionLike,
+  type BeamUnits,
+  type ElasticBeamSectionProperties,
+} from "./ElasticBeamSectionProvider.js";
+import type { SectionRotationInput } from "./SectionRotation.js";
 
 const DEFAULT_UNITS = Object.freeze({ force: "N", length: "mm" }) satisfies BeamUnits;
-
-interface ProviderBeamProperties extends BeamRotationProperties {
-  units: BeamUnits;
-  metadata: Record<string, unknown>;
-  shearCorrectionFactor: number | null;
-}
 
 export interface XlamBeamSectionLayer {
   thickness: number;
@@ -79,18 +73,8 @@ export interface XlamBeamSectionProviderOptions {
   metadata?: Record<string, unknown>;
 }
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
 function numericOperand(value: unknown): number {
   return typeof value === "number" ? value : Number(value);
-}
-
-function assertPositive(value: unknown, label: string): asserts value is number {
-  if (!isFiniteNumber(value) || value <= 0) {
-    throw new Error(`${label} must be a positive number.`);
-  }
 }
 
 function materialValue(
@@ -136,35 +120,6 @@ function resolveBeamShearRigidity(
   return {
     value: numericOperand(g0) * effectiveWidth * activeThickness,
     source: "longitudinal-shear-active-layers",
-  };
-}
-
-function rotateProperties(
-  properties: ProviderBeamProperties,
-  sectionRotation: number | SectionRotationInput | null | undefined,
-  flexuralRigidityY: number,
-  flexuralRigidityZ: number | null,
-  shearRigidityY: number | null,
-  shearRigidityZ: number | null,
-): ElasticBeamSectionProperties {
-  const rotated = applySectionRotationToBeamProperties({
-    properties,
-    sectionRotation,
-    flexuralRigidityY,
-    flexuralRigidityZ,
-    shearRigidityY,
-    shearRigidityZ,
-  });
-
-  return {
-    ...rotated,
-    units: properties.units,
-    metadata: rotated.metadata ?? properties.metadata,
-    shearCorrectionFactor: properties.shearCorrectionFactor,
-    flexuralRigidityY: rotated.flexuralRigidityY ?? rotated.flexuralRigidity,
-    flexuralRigidityZ: rotated.flexuralRigidityZ ?? null,
-    shearRigidityY: rotated.shearRigidityY ?? rotated.shearRigidity,
-    shearRigidityZ: rotated.shearRigidityZ ?? null,
   };
 }
 

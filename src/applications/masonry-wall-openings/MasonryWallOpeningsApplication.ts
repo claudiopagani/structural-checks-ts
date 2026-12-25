@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/applications/masonry-wall-openings/MasonryWallOpeningsApplication.js.
 
+import { isRecord } from "../../core/validation.js";
 import { CalculationResult } from "../../core/results/CalculationResult.js";
 import { StructuralApplication } from "../../core/applications/StructuralApplication.js";
 import {
@@ -39,10 +40,6 @@ import {
 import { RESULT_STATUS } from "../../core/results/resultStatus.js";
 
 type JsonRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 export interface MasonryWallOpeningsComparisonReportBuilder {
   build(

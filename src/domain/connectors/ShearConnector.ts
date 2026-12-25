@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/domain/connectors/ShearConnector.js.
 
+import { isFiniteNumber } from "../../core/validation.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -29,10 +30,6 @@ export interface ShearConnectorJson extends Record<string, unknown> {
   fvrk: number;
   units: UnitSystem;
   metadata: Record<string, unknown>;
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 export class ShearConnector {

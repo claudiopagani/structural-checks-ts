@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 
+import { isRecord } from "../../core/validation.js";
 import type {
   FemCapabilitiesContract,
   FemEntityMappingContract,
@@ -82,10 +83,6 @@ function isPresent(value: unknown): boolean {
 
 function isUnknownArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function collectionIds(value: GlobalFemDesignData[keyof GlobalFemDesignData]): Set<string> {

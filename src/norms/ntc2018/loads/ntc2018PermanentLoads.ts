@@ -1,6 +1,8 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 // Source path: src/norms/ntc2018/loads/ntc2018PermanentLoads.js.
 
+import { isRecord } from "../../../core/validation.js";
+import { finitePositive, finiteNonNegative } from "../actionInputs.js";
 import { CalculationResult } from "../../../core/results/CalculationResult.js";
 import { AreaLoad, type AreaLoadJson } from "../../../domain/loads/AreaLoad.js";
 import {
@@ -249,22 +251,6 @@ export const NTC2018_UNIT_WEIGHT_CATALOG: readonly NTC2018UnitWeightDefinition[]
 
 function clone<T>(value: T): T {
   return structuredClone(value);
-}
-
-function finiteNonNegative(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(`${label} must be a finite non-negative number.`);
-  }
-
-  return value;
-}
-
-function finitePositive(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(`${label} must be a finite positive number.`);
-  }
-
-  return value;
 }
 
 function unitWeightDefinition(materialId: unknown): NTC2018UnitWeightDefinition {
@@ -573,10 +559,6 @@ export interface NTC2018NormalizedPermanentAreaLoadItem {
   value: number;
   quantity: "area-load";
   units: UnitSystem;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isPermanentClass(value: unknown): value is PermanentClass {

@@ -1,4 +1,5 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
+import { isRecord } from "../../core/validation.js";
 /**
  * Explicit, solver-neutral transformations from FEM result axes to the
  * resistance axes used by a structural verification.
@@ -143,10 +144,6 @@ type ValidatedResistanceAxisMapping<K extends ResistanceAxisMappingIdKey> = {
   readonly localAxes?: FemAxes | null;
   sourceToResistance: ResistanceAxisMatrix;
 } & Record<K, string>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function validatedMapping<K extends ResistanceAxisMappingIdKey>(
   mapping: unknown,

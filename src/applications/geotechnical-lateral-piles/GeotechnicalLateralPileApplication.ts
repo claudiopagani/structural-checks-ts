@@ -1,3 +1,4 @@
+import { isRecord } from "../../core/validation.js";
 import { StructuralApplication } from "../../core/applications/StructuralApplication.js";
 import { CalculationResult } from "../../core/results/CalculationResult.js";
 import {
@@ -40,10 +41,6 @@ export interface GeotechnicalLateralPileApplicationInput {
   scenario?: ApplicationScenario | null;
   profileId?: string | null;
   units?: UnitSystemInput | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function usesBeamOnSpringsResponse(input: GeotechnicalLateralPileApplicationInput): boolean {

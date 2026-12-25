@@ -1,3 +1,4 @@
+import { finite } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -36,12 +37,6 @@ export interface AxialPileLoadScenarioInput {
   resistanceConversion?: SoilRecord | null;
   units?: UnitSystemInput | null;
   metadata?: SoilRecord;
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
 }
 
 function positive(value: unknown, label: string, { allowZero = false } = {}): number {

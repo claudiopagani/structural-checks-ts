@@ -1,3 +1,4 @@
+import { finite } from "./numericInput.js";
 export const SLOPE_STABILITY_METHODS: readonly string[] = Object.freeze([
   "spencer",
   "bishop-simplified",
@@ -90,12 +91,6 @@ interface NormalizedSlice {
   frictionAngle: number;
   porePressure: number;
   stressBasis: SlopeStressBasis;
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
 }
 
 function isSliceArray(value: unknown): value is readonly SlopeSliceInput[] {

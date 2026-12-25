@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/applications/timber-beams/checks/TimberBeamVerification.js.
 
+import { isRecord, isFiniteNumber } from "../../../core/validation.js";
 import {
   VerificationResult,
   type VerificationCheck,
@@ -185,16 +186,8 @@ export interface TimberBeamVerificationInput {
   verificationStations?: BeamVerificationStations;
 }
 
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function recordProperty(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 function numericOperand(value: unknown): number {

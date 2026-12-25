@@ -1,6 +1,13 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751;
 // source path: src/norms/ntc2018/actions/ntc2018ThermalAction.js.
 
+import {
+  freezeDefinitions,
+  cloneRecord,
+  finitePositive,
+  finiteNonNegative,
+  nonEmptyString,
+} from "../actionInputs.js";
 import { CalculationResult } from "../../../core/results/CalculationResult.js";
 import {
   assertExplicitUnitSystem,
@@ -16,24 +23,6 @@ const DEFAULT_INTERNAL_AIR_TEMPERATURE = 20;
 const DEFAULT_INITIAL_TEMPERATURE = 15;
 
 type JsonRecord = Record<string, unknown>;
-type ReadonlyJsonRecord = Readonly<Record<string, unknown>>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-type DefinitionWithId<TDefinition extends Record<string, unknown>> = Readonly<
-  TDefinition & { id: string }
->;
-
-function freezeDefinitions<TDefinition extends Record<string, unknown>>(
-  definitions: Record<string, TDefinition>,
-): Readonly<Record<string, DefinitionWithId<TDefinition>>> {
-  const entries: Array<[string, DefinitionWithId<TDefinition>]> = Object.entries(definitions).map(
-    ([id, definition]) => [id, Object.freeze({ id, ...definition })],
-  );
-  return Object.freeze(Object.fromEntries(entries));
-}
 
 export const NTC2018_THERMAL_REFERENCES = Object.freeze({
   externalAir: "D.M. 17/01/2018, NTC 2018, section 3.5.2, equations [3.5.1]-[3.5.8]",
@@ -248,48 +237,12 @@ const SOLAR_INCREMENTS: Readonly<Record<string, SolarIncrementValues>> = Object.
 
 export const NTC2018_SUMMER_SOLAR_TEMPERATURE_INCREMENTS = SOLAR_INCREMENTS;
 
-function cloneRecord(value: ReadonlyJsonRecord): JsonRecord {
-  const serialized = JSON.stringify(value);
-  if (serialized === undefined) {
-    throw new Error("Unable to clone a non-serializable value.");
-  }
-  const parsed: unknown = JSON.parse(serialized);
-  if (!isRecord(parsed)) {
-    throw new Error("Expected a serializable object.");
-  }
-  return parsed;
-}
-
 function finiteNumber(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error(`${label} must be a finite number.`);
   }
 
   return value;
-}
-
-function finiteNonNegative(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(`${label} must be a finite non-negative number.`);
-  }
-
-  return value;
-}
-
-function finitePositive(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(`${label} must be a finite positive number.`);
-  }
-
-  return value;
-}
-
-function nonEmptyString(value: unknown, label: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`${label} must be a non-empty string.`);
-  }
-
-  return value.trim();
 }
 
 function assertTemperatureUnit(temperatureUnit: unknown): "degC" {

@@ -1,3 +1,4 @@
+import { finite } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -94,12 +95,6 @@ function stringValue(value: unknown): string {
     return String(value);
   }
   return Object.prototype.toString.call(value);
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
 }
 
 function normalizeProvenance(value: SoilRecord | null | undefined): SoilRecord {

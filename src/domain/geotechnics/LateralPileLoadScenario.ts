@@ -1,3 +1,4 @@
+import { positive, nonNegative } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -142,24 +143,6 @@ function stringValue(value: unknown): string {
     return String(value);
   }
   return Object.prototype.toString.call(value);
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function nonNegative(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number < 0) throw new Error(`${label} must be non-negative.`);
-  return number;
-}
-
-function positive(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number <= 0) throw new Error(`${label} must be positive.`);
-  return number;
 }
 
 function normalizeProvenance(value: SoilRecord | null | undefined, label: string): SoilRecord {

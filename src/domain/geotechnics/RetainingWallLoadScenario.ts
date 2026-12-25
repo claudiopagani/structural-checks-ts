@@ -1,3 +1,4 @@
+import { finite, nonNegative } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -239,18 +240,6 @@ function isRetainingWallSeismicDirection(value: unknown): value is RetainingWall
 
 function isRetainingWallBaseUpliftModel(value: unknown): value is RetainingWallBaseUpliftModel {
   return value === "linear-hydrostatic" || value === "none";
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function nonNegative(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number < 0) throw new Error(`${label} must be non-negative.`);
-  return number;
 }
 
 function ratio(value: unknown, label: string): number {

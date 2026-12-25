@@ -8,6 +8,8 @@ import {
 import {
   createZeroMatrix,
   createZeroVector,
+  multiplyMatrixVector,
+  subtractMatrices,
   type NumericMatrix,
   type NumericVector,
 } from "../../../domain/math/arrayLinearAlgebra.js";
@@ -153,18 +155,6 @@ function multiplyMatrices(left: NumericMatrix, right: NumericMatrix): NumericMat
     firstRow.map((_, column) =>
       leftRow.reduce((sum, value, index) => sum + value * (right[index]?.[column] ?? 0), 0),
     ),
-  );
-}
-
-function multiplyMatrixVector(matrix: NumericMatrix, vector: NumericVector): NumericVector {
-  return matrix.map((row) =>
-    row.reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0),
-  );
-}
-
-function subtractMatrices(left: NumericMatrix, right: NumericMatrix): NumericMatrix {
-  return left.map((row, rowIndex) =>
-    row.map((value, columnIndex) => value - (right[rowIndex]?.[columnIndex] ?? 0)),
   );
 }
 

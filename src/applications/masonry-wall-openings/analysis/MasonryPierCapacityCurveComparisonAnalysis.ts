@@ -1,3 +1,11 @@
+import {
+  sourceString,
+  metricDelta,
+  sampleCurveComparison,
+  buildReading,
+  DEFAULT_SAMPLE_COUNT,
+} from "./capacityCurves.js";
+import { isRecord, isFiniteNumber } from "../../../core/validation.js";
 import { CalculationResult } from "../../../core/results/CalculationResult.js";
 import { round, uniqueStrings } from "../../../core/results/checkUtils.js";
 import { DofRegistry } from "../../../domain/fem/DofRegistry.js";
@@ -5,6 +13,8 @@ import { DisplacementControlNonlinearStaticSolver2D } from "../../../domain/fem/
 import {
   createZeroMatrix,
   createZeroVector,
+  multiplyMatrixVector,
+  subtractMatrices,
   type NumericMatrix,
   type NumericVector,
 } from "../../../domain/math/arrayLinearAlgebra.js";
@@ -121,34 +131,10 @@ type ComparisonResult = MasonryPierCapacityCurveComparisonAnalysisResult;
 const FEM_UNITS = Object.freeze({ force: "kN", length: "m" });
 const DEFAULT_TOP_ROTATION = "free";
 const DEFAULT_CONTROL_POINT_COUNT = 120;
-const DEFAULT_SAMPLE_COUNT = 6;
 const DEFAULT_TOLERANCE = 1e-6;
 const DEFAULT_MAX_ITERATIONS = 60;
 const DEFAULT_YIELD_TOLERANCE = 1e-9;
 const EPS = 1e-9;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function sourceString(value: unknown): string {
-  if (value == null) return "";
-  if (
-    typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "boolean" ||
-    typeof value === "bigint" ||
-    typeof value === "symbol" ||
-    typeof value === "function"
-  ) {
-    return value.toString();
-  }
-  return Object.prototype.toString.call(value);
-}
 
 function normalizeCurvePoints(value: unknown): CurvePoint[] {
   if (!Array.isArray(value)) {
@@ -272,18 +258,6 @@ function multiplyMatrices(left: NumericMatrix, right: NumericMatrix): NumericMat
     firstRightRow.map((_, column) =>
       leftRow.reduce((sum, value, index) => sum + value * (right[index]?.[column] ?? 0), 0),
     ),
-  );
-}
-
-function multiplyMatrixVector(matrix: NumericMatrix, vector: NumericVector): NumericVector {
-  return matrix.map((row) =>
-    row.reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0),
-  );
-}
-
-function subtractMatrices(left: NumericMatrix, right: NumericMatrix): NumericMatrix {
-  return left.map((row, rowIndex) =>
-    row.map((value, columnIndex) => value - (right[rowIndex]?.[columnIndex] ?? 0)),
   );
 }
 
@@ -536,145 +510,6 @@ function maxFinite(values: number[] = []): number | null {
   const finiteValues = values.filter(Number.isFinite);
 
   return finiteValues.length > 0 ? Math.max(...finiteValues) : null;
-}
-
-function interpolateCurve(points: CurvePoint[] = [], displacement: number): number {
-  if (!Number.isFinite(displacement) || points.length === 0) {
-    return 0;
-  }
-
-  const firstPoint = points[0];
-  if (firstPoint && displacement <= firstPoint.displacement + EPS) {
-    return firstPoint.baseShear;
-  }
-
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const startPoint = points[index];
-    const endPoint = points[index + 1];
-    if (!startPoint || !endPoint) {
-      continue;
-    }
-
-    if (displacement > endPoint.displacement + EPS) {
-      continue;
-    }
-
-    const deltaDisplacement = endPoint.displacement - startPoint.displacement;
-
-    if (deltaDisplacement <= EPS) {
-      return endPoint.baseShear;
-    }
-
-    const ratio = (displacement - startPoint.displacement) / deltaDisplacement;
-
-    return startPoint.baseShear + ratio * (endPoint.baseShear - startPoint.baseShear);
-  }
-
-  return points.at(-1)?.baseShear ?? 0;
-}
-
-function metricDelta(
-  id: string,
-  label: string,
-  aggregatedValue: number | null | undefined,
-  femValue: number | null | undefined,
-): JsonRecord {
-  const delta =
-    isFiniteNumber(aggregatedValue) && isFiniteNumber(femValue) ? femValue - aggregatedValue : null;
-  const variationPercent =
-    isFiniteNumber(delta) && isFiniteNumber(aggregatedValue) && Math.abs(aggregatedValue) > EPS
-      ? (delta / aggregatedValue) * 100
-      : null;
-
-  return {
-    id,
-    label,
-    aggregatedValue: round(aggregatedValue),
-    femValue: round(femValue),
-    delta: round(delta),
-    variationPercent: round(variationPercent),
-  };
-}
-
-function sampleCurveComparison({
-  aggregatedCurve,
-  femCurve,
-  yieldDisplacement,
-  ultimateDisplacement,
-  sampleCount = DEFAULT_SAMPLE_COUNT,
-}: {
-  aggregatedCurve: CurvePoint[];
-  femCurve: CurvePoint[];
-  yieldDisplacement: number;
-  ultimateDisplacement: number;
-  sampleCount?: number;
-}): JsonRecord[] {
-  const intermediateFractions = Array.from(
-    { length: Math.max(1, sampleCount) },
-    (_, index) => (index + 1) / (sampleCount + 1),
-  );
-  const sampleDisplacements = [
-    0,
-    yieldDisplacement,
-    ...intermediateFractions.map((ratio) => ratio * ultimateDisplacement),
-    ultimateDisplacement,
-  ]
-    .filter(Number.isFinite)
-    .sort((left, right) => left - right)
-    .filter(
-      (value, index, values) =>
-        index === 0 || Math.abs(value - (values[index - 1] ?? value)) > 1e-8,
-    );
-
-  return sampleDisplacements.map((displacement, index) => {
-    const aggregatedBaseShear = interpolateCurve(aggregatedCurve, displacement);
-    const femBaseShear = interpolateCurve(femCurve, displacement);
-    const delta = femBaseShear - aggregatedBaseShear;
-    const variationPercent =
-      Math.abs(aggregatedBaseShear) > EPS ? (delta / aggregatedBaseShear) * 100 : null;
-
-    return {
-      id: `sample-${index + 1}`,
-      displacement: round(displacement),
-      aggregatedBaseShear: round(aggregatedBaseShear),
-      femBaseShear: round(femBaseShear),
-      delta: round(delta),
-      variationPercent: round(variationPercent),
-    };
-  });
-}
-
-function buildReading(metricDeltas: JsonRecord[] = []): JsonRecord {
-  const metricById: Record<string, JsonRecord> = Object.fromEntries(
-    metricDeltas.map((metric) => [String(metric.id), metric]),
-  );
-  const thresholds: Record<string, number> = {
-    ks: 10,
-    Vy: 10,
-    du: 5,
-  };
-  const failedMetric = ["ks", "Vy", "du"].find((metricId) => {
-    const variationPercent = metricById[metricId]?.variationPercent;
-
-    return isFiniteNumber(variationPercent)
-      ? Math.abs(variationPercent) > (thresholds[metricId] ?? 0)
-      : false;
-  });
-  const outcome = failedMetric ? "attention" : "consistent";
-
-  return {
-    outcome,
-    headline:
-      outcome === "consistent"
-        ? "Il pushover FEM del maschio riproduce la curva aggregata con scarti contenuti su rigidezza, resistenza e deformabilita."
-        : "Il pushover FEM del maschio mostra scarti non trascurabili rispetto alla curva aggregata e richiede una lettura cauta.",
-    governingMetricId: failedMetric ?? "aligned-response",
-    messages: [
-      `Scarto rigidezza ks: ${sourceString(round(metricById.ks?.variationPercent))}%.`,
-      `Scarto resistenza Vy: ${sourceString(round(metricById.Vy?.variationPercent))}%.`,
-      `Scarto deformabilita du: ${sourceString(round(metricById.du?.variationPercent))}%.`,
-    ],
-  };
 }
 
 interface ShearState {
@@ -1145,7 +980,7 @@ export class MasonryPierCapacityCurveComparisonAnalysis {
       ultimateDisplacement: selectedPier.ultimateDisplacement,
       sampleCount: options.sampleCount ?? DEFAULT_SAMPLE_COUNT,
     });
-    const reading = buildReading(metricDeltas);
+    const reading = buildReading(metricDeltas, "pier");
 
     return new CalculationResult({
       applicationId: "masonry-wall-openings",

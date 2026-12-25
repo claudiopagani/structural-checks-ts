@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
+import * as sourceFixtureModule from "./globalFemBuildingFixture.ts";
 
 import {
   validateFemCapabilitiesContract,
@@ -36,25 +35,8 @@ export interface MutableGlobalFemBuildingFixture {
   [key: string]: unknown;
 }
 
-interface RuntimeFixtureModule {
-  readonly createGlobalFemBuildingFixture: () => unknown;
-  readonly configureCompleteRcBuildingFixture: (fixture: unknown) => unknown;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function runtimeFixtureModule(value: unknown): RuntimeFixtureModule {
-  assert.ok(isRecord(value));
-  assert.equal(typeof value.createGlobalFemBuildingFixture, "function");
-  assert.equal(typeof value.configureCompleteRcBuildingFixture, "function");
-  return {
-    createGlobalFemBuildingFixture: value.createGlobalFemBuildingFixture as () => unknown,
-    configureCompleteRcBuildingFixture: value.configureCompleteRcBuildingFixture as (
-      fixture: unknown,
-    ) => unknown,
-  };
 }
 
 function validValue<T>(validation: FemValidationResult<T>): T {
@@ -95,26 +77,11 @@ function mutableFixture(value: unknown): MutableGlobalFemBuildingFixture {
   };
 }
 
-const sourceFixturePath = path.resolve(
-  import.meta.dirname,
-  "..",
-  "..",
-  "..",
-  "strutture-js",
-  "tests",
-  "fixtures",
-  "globalFemBuildingFixture.js",
-);
-const sourceFixtureModule = runtimeFixtureModule(
-  await import(pathToFileURL(sourceFixturePath).href),
-);
-
-export function createGlobalFemBuildingFixture(): MutableGlobalFemBuildingFixture {
-  return mutableFixture(sourceFixtureModule.createGlobalFemBuildingFixture());
-}
-
-export function configureCompleteRcBuildingFixture(
-  fixture: MutableGlobalFemBuildingFixture,
-): MutableGlobalFemBuildingFixture {
-  return mutableFixture(sourceFixtureModule.configureCompleteRcBuildingFixture(fixture));
+export function createGlobalFemBuildingFixture({
+  complete = false,
+} = {}): MutableGlobalFemBuildingFixture {
+  const fixture = sourceFixtureModule.createGlobalFemBuildingFixture();
+  return mutableFixture(
+    complete ? sourceFixtureModule.configureCompleteRcBuildingFixture(fixture) : fixture,
+  );
 }

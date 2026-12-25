@@ -1,3 +1,4 @@
+import { finite, positive } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -134,18 +135,6 @@ function isShallowFoundationShape(value: unknown): value is ShallowFoundationSha
 
 function isShallowFoundationActionBasis(value: unknown): value is ShallowFoundationActionBasis {
   return value === "total" || value === "per-unit-length";
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function positive(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number <= 0) throw new Error(`${label} must be positive.`);
-  return number;
 }
 
 function normalizeGeometry(

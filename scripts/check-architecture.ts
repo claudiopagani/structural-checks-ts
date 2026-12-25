@@ -1,9 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import ts from "typescript";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
 const sourceRoot = path.join(repositoryRoot, "src");
-const importPattern = /\b(?:from\s+|import\s*\(\s*)["']([^"']+)["']/gu;
 const forbiddenSolverPattern = /\b(?:NextFEM|OOFEM)\b/gu;
 
 /**
@@ -65,6 +65,9 @@ function importedLayer(filePath: string, specifier: string): ReturnType<typeof s
     return null;
   }
 
+  if (resolvedPath === path.join(sourceRoot, "index.ts")) {
+    errors.push(`${path.relative(repositoryRoot, filePath)} must not import the package root.`);
+  }
   return sourceLayer(resolvedPath);
 }
 
@@ -92,14 +95,21 @@ for (const filePath of files) {
   }
   forbiddenSolverPattern.lastIndex = 0;
 
-  for (const match of source.matchAll(importPattern)) {
-    const specifier = match[1];
-    if (specifier === undefined || !specifier.startsWith(".")) {
+  // Include type imports, re-exports, dynamic imports and side-effect imports.
+  for (const { fileName: specifier } of ts.preProcessFile(source, true, true).importedFiles) {
+    if (specifier === "structural-checks-ts" || specifier.startsWith("structural-checks-ts/")) {
+      errors.push(`${relativePath} must use a relative internal import instead of ${specifier}.`);
+    }
+    if (!specifier.startsWith(".")) {
       continue;
     }
 
     relativeDependencyCount += 1;
     const dependencyLayer = importedLayer(filePath, specifier);
+
+    if (layer === "core" && dependencyLayer !== "core") {
+      errors.push(`${relativePath} violates core independence by importing ${specifier}.`);
+    }
 
     if (layer === "domain" && (dependencyLayer === "norms" || dependencyLayer === "applications")) {
       errors.push(`${relativePath} violates domain independence by importing ${specifier}.`);

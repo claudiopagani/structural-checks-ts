@@ -1,5 +1,11 @@
+import { errorMessage } from "../../core/validation.js";
 import { DenseLinearSolver } from "../math/DenseLinearSolver.js";
-import type { NumericMatrix, NumericVector } from "../math/arrayLinearAlgebra.js";
+import {
+  maxAbs,
+  multiplyMatrixVector,
+  type NumericMatrix,
+  type NumericVector,
+} from "../math/arrayLinearAlgebra.js";
 import { assertExplicitUnitSystem, type UnitSystemInput } from "../units/UnitSystem.js";
 import {
   EmbeddedRetainingWallModel,
@@ -513,10 +519,6 @@ function result({
   return { status, summary, outputs, warnings, assumptions, metadata };
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function normalizeGroundModel(
   value: GroundModel | GroundModelInput | null | undefined,
   units: UnitSystemInput | null,
@@ -574,16 +576,6 @@ function zeroMatrix(size: number): NumericMatrix {
 
 function cloneMatrix(matrix: NumericMatrix): NumericMatrix {
   return matrix.map((row) => [...row]);
-}
-
-function matrixVector(matrix: NumericMatrix, vector: NumericVector): NumericVector {
-  return matrix.map((row) =>
-    row.reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0),
-  );
-}
-
-function maxAbs(values: NumericVector): number {
-  return values.reduce((maximum, value) => Math.max(maximum, Math.abs(value)), 0);
 }
 
 function addUnique(values: NumericVector, candidate: number, tolerance = TOLERANCE): void {
@@ -1219,7 +1211,7 @@ function combineTransition({
   current,
 }: CombineTransitionInput): CombinedTransition {
   const previousFactor = 1 - transitionFactor;
-  const internalForce = matrixVector(beamStiffness, displacements);
+  const internalForce = multiplyMatrixVector(beamStiffness, displacements);
   const tangentStiffness = cloneMatrix(beamStiffness);
   const externalLoad = zeroVector(displacements.length);
   for (let index = 0; index < displacements.length; index += 1) {
@@ -1632,7 +1624,7 @@ function elementResponses({
     if (elementStiffness == null || equivalentLoad == null || lineLoad == null) {
       throw new Error(`Embedded retaining-wall element ${element.id} response is unavailable.`);
     }
-    const elasticEndForces = matrixVector(elementStiffness, localDisplacements);
+    const elasticEndForces = multiplyMatrixVector(elementStiffness, localDisplacements);
     const endForces = elasticEndForces.map(
       (value: number, forceIndex: number) => value - (equivalentLoad[forceIndex] ?? 0),
     );
@@ -1733,7 +1725,7 @@ function buildStageOutput({
   const maximumShear = selectAbsoluteExtreme(sectionForces, "shearForce");
   const maximumDisplacement = selectAbsoluteExtreme(nodes, "displacement");
 
-  const fullInternalForce = matrixVector(beam.stiffness, solution.displacements).map(
+  const fullInternalForce = multiplyMatrixVector(beam.stiffness, solution.displacements).map(
     (value: number, index: number) =>
       value +
       (finalConfiguration.soil.internalForce[index] ?? 0) +

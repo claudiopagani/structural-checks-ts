@@ -1,3 +1,4 @@
+import { finite, nonNegative } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -145,18 +146,6 @@ function result({
   metadata = {},
 }: AnalysisResultOptions): ShallowFoundationUltimateLimitStateAnalysisResult {
   return { status, summary, outputs, warnings, assumptions, metadata };
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function nonNegative(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number < 0) throw new Error(`${label} must be non-negative.`);
-  return number;
 }
 
 function positiveOrNull(value: unknown, label: string): number | null {

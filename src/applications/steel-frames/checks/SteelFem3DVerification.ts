@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/applications/steel-frames/checks/SteelFem3DVerification.js.
 
+import { isFiniteNumber } from "../../../core/validation.js";
 import { RESULT_STATUS, type ResultStatus } from "../../../core/results/resultStatus.js";
 import {
   steelNotSupportedCheck,
@@ -19,10 +20,6 @@ function round(value: unknown, decimals = 6): unknown {
   return typeof value === "number" && Number.isFinite(value)
     ? Number(value.toFixed(decimals))
     : value;
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 export interface SteelFem3DPointLike {

@@ -1,3 +1,5 @@
+import { errorMessage } from "../../core/validation.js";
+import { finite } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -288,10 +290,6 @@ interface CriticalSearchOutput {
   rejectionReasons: Array<{ reason: string; count: number }>;
   groundAnchorCoverage: GroundAnchorCoverage[];
   groundAnchorVerificationFamilies: GroundAnchorVerificationFamily | null;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function errorName(error: unknown): string {
@@ -667,12 +665,6 @@ function integer(value: unknown, label: string, minimum: number, maximum: number
   if (!Number.isInteger(number) || number < minimum || number > maximum) {
     throw new Error(`${label} must be an integer from ${minimum} to ${maximum}.`);
   }
-  return number;
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
   return number;
 }
 

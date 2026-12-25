@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 
+import { isRecord } from "../../core/validation.js";
 import type { GlobalFemClassificationPolicy } from "./GlobalFemPostProcessingTypes.js";
 
 export const GLOBAL_FEM_CLASSIFICATION_PROPOSAL_VERSION = 0;
@@ -38,10 +39,6 @@ export const DEFAULT_GLOBAL_FEM_CLASSIFICATION_POLICY: GlobalFemClassificationPo
       minimumIncidentLineElements: 2,
     }),
   });
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function valueAt(record: Record<string, unknown>, key: string): unknown {
   return record[key];

@@ -1,3 +1,4 @@
+import { errorMessage } from "../../../core/validation.js";
 import {
   VerificationResult,
   type VerificationCheck,
@@ -249,10 +250,6 @@ function maxAbsSteelStress(state: { steel: { bars: Record<string, unknown>[] } }
     const stress = Number.isFinite(bar.stress) ? Math.abs(bar.stress as number) : 0;
     return Math.max(max, stress);
   }, 0);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export class ReinforcedConcreteServiceabilityVerification {

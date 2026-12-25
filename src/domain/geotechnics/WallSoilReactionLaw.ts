@@ -1,3 +1,4 @@
+import { finite } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -59,12 +60,6 @@ export interface WallSoilReactionLawJson {
   provenance: SoilRecord;
   units: UnitSystem;
   metadata: SoilRecord;
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
 }
 
 function normalizeProvenance(value: SoilRecord | null | undefined): SoilRecord {

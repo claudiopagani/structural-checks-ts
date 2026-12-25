@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 
+import { errorMessage } from "../../core/validation.js";
 import {
   collectConcurrentSupportReactionStates,
   projectFoundationReactionStatesToResistanceAxes,
@@ -139,10 +140,6 @@ function hasSeismicCombinations(analysis: GlobalFemAnalysisContract | null | und
 
 function isCheck(value: unknown): value is RcCheck {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export function runFoundationSystemVerifications({

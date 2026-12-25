@@ -111,3 +111,20 @@ export function solveLinearSystem3x3(
     vectorValue(matrixRow(augmented, 2), 3),
   ];
 }
+
+// Internal array operations preserve the zero extension used by the element and soil models.
+export function multiplyMatrixVector(matrix: NumericMatrix, vector: NumericVector): NumericVector {
+  return matrix.map((row) =>
+    row.reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0),
+  );
+}
+
+export function subtractMatrices(left: NumericMatrix, right: NumericMatrix): NumericMatrix {
+  return left.map((row, rowIndex) =>
+    row.map((value, columnIndex) => value - (right[rowIndex]?.[columnIndex] ?? 0)),
+  );
+}
+
+export function maxAbs(values: NumericVector): number {
+  return values.reduce((maximum, value) => Math.max(maximum, Math.abs(value)), 0);
+}

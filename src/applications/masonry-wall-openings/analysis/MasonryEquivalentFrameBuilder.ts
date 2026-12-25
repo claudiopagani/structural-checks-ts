@@ -1,3 +1,4 @@
+import { errorMessage } from "../../../core/validation.js";
 import {
   DofRegistry,
   FrameElement2DTimoshenkoRigidOffsets,
@@ -798,10 +799,6 @@ function scaleRingFrameElement(
       flexuralRigidity: element.flexuralRigidity,
     });
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function buildRingFrameMembers({

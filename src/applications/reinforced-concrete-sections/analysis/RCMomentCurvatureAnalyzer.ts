@@ -1,3 +1,4 @@
+import { errorMessage } from "../../../core/validation.js";
 import {
   IllinoisRootSolver,
   type IllinoisRootResult,
@@ -88,10 +89,6 @@ interface SolvedCandidate {
   stateAtRoot: DetailedEps0Evaluation;
   absoluteResidual: number;
   hintDistance: number;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export class RCMomentCurvatureAnalyzer implements MomentCurvatureAnalyzerLike {

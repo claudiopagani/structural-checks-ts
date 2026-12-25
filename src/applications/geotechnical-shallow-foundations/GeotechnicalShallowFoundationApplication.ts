@@ -1,3 +1,4 @@
+import { isRecord } from "../../core/validation.js";
 import { StructuralApplication } from "../../core/applications/StructuralApplication.js";
 import { CalculationResult } from "../../core/results/CalculationResult.js";
 import {
@@ -14,10 +15,6 @@ import {
 export type GeotechnicalShallowFoundationApplicationInput =
   | (ShallowFoundationUltimateLimitStateAnalysisInput & { analysisType?: string | null })
   | (ShallowFoundationServiceabilityAnalysisInput & { analysisType?: string | null });
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function isUlsCriteria(value: unknown): value is ShallowFoundationUlsCriteriaInput {
   return (

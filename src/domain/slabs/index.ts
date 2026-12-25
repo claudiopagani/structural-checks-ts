@@ -8,11 +8,6 @@ export {
   LinearLoadFromVolumeWeight,
   type LinearLoadFromVolumeWeightOptions,
 } from "./LinearLoadFromVolumeWeight.js";
-export {
-  NTC2018SlabLoadAnalysis,
-  type NTC2018SlabLoadAnalysisOptions,
-  type NTC2018SlabLoadCoefficients,
-} from "./NTC2018SlabLoadAnalysis.js";
 export { SlabLoad, type SlabLoadJson, type SlabLoadOptions } from "./SlabLoad.js";
 export { SurfaceLoad, type SurfaceLoadOptions } from "./SurfaceLoad.js";
 export { VariableLoad, type VariableLoadJson, type VariableLoadOptions } from "./VariableLoad.js";

@@ -2,8 +2,6 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import {
   GLOBAL_FEM_POSTPROCESSING_PROFILES,
@@ -11,51 +9,18 @@ import {
   RcBuildingVerificationApplication,
 } from "../dist/index.js";
 import type { GlobalFemDemandSet, GlobalFemPostProcessingInput } from "../dist/index.js";
-import type { MutableGlobalFemBuildingFixture } from "./fixtures/globalFemBuildingFixtureAdapter.js";
-
-interface RuntimeFixtureAdapter {
-  readonly createGlobalFemBuildingFixture: () => MutableGlobalFemBuildingFixture;
-  readonly configureCompleteRcBuildingFixture: (
-    fixture: MutableGlobalFemBuildingFixture,
-  ) => MutableGlobalFemBuildingFixture;
-}
+import { createGlobalFemBuildingFixture } from "./fixtures/globalFemBuildingFixtureAdapter.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function runtimeFixtureAdapter(value: unknown): RuntimeFixtureAdapter {
-  assert.ok(isRecord(value));
-  assert.equal(typeof value.createGlobalFemBuildingFixture, "function");
-  assert.equal(typeof value.configureCompleteRcBuildingFixture, "function");
-  return {
-    createGlobalFemBuildingFixture:
-      value.createGlobalFemBuildingFixture as () => MutableGlobalFemBuildingFixture,
-    configureCompleteRcBuildingFixture: value.configureCompleteRcBuildingFixture as (
-      fixture: MutableGlobalFemBuildingFixture,
-    ) => MutableGlobalFemBuildingFixture,
-  };
-}
-
-const fixtureAdapter = runtimeFixtureAdapter(
-  await import(
-    pathToFileURL(
-      path.resolve(import.meta.dirname, "fixtures", "globalFemBuildingFixtureAdapter.ts"),
-    ).href
-  ),
-);
-const createGlobalFemBuildingFixture = (): MutableGlobalFemBuildingFixture =>
-  fixtureAdapter.createGlobalFemBuildingFixture();
-const configureCompleteRcBuildingFixture = (
-  fixture: MutableGlobalFemBuildingFixture,
-): MutableGlobalFemBuildingFixture => fixtureAdapter.configureCompleteRcBuildingFixture(fixture);
-
 function copy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function fixtureForProducer(id: string, name: string, version: string) {
-  const fixture = createGlobalFemBuildingFixture();
+function fixtureForProducer(id: string, name: string, version: string, complete = false) {
+  const fixture = createGlobalFemBuildingFixture({ complete });
   fixture.capabilities.id = `${id}-capabilities`;
   fixture.capabilities.solver = { id, name, version };
   fixture.result.id = `${id}-result`;
@@ -111,12 +76,8 @@ void test("two independent FEM producers yield identical postprocessing semantic
 });
 
 void test("two FEM producers yield the same complete RC building decision", () => {
-  const producerA = configureCompleteRcBuildingFixture(
-    fixtureForProducer("contract-producer-a", "Contract Producer A", "1.0"),
-  );
-  const producerB = configureCompleteRcBuildingFixture(
-    fixtureForProducer("contract-producer-b", "Contract Producer B", "9.4"),
-  );
+  const producerA = fixtureForProducer("contract-producer-a", "Contract Producer A", "1.0", true);
+  const producerB = fixtureForProducer("contract-producer-b", "Contract Producer B", "9.4", true);
   const application = new RcBuildingVerificationApplication();
   const first = application.run(producerA);
   const second = application.run(producerB);

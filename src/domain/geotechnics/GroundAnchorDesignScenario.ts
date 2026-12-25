@@ -1,3 +1,4 @@
+import { finite, positive, nonNegative } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -277,24 +278,6 @@ export interface GroundAnchorDesignScenarioJson {
   testing: GroundAnchorTesting;
   units: UnitSystem;
   metadata: Record<string, unknown>;
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function positive(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number <= 0) throw new Error(`${label} must be positive.`);
-  return number;
-}
-
-function nonNegative(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number < 0) throw new Error(`${label} must be non-negative.`);
-  return number;
 }
 
 function stringValue(value: unknown): string {

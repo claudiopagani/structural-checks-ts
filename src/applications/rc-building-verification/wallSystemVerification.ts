@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 
+import { errorMessage } from "../../core/validation.js";
 import {
   collectConcurrentSectionCutStates,
   projectWallSectionCutStatesToResistanceAxes,
@@ -120,10 +121,6 @@ function isCheckArray(value: unknown): value is readonly RcCheck[] {
 
 function isCouplingBeamInputArray(value: unknown): value is readonly CouplingBeamAssessmentInput[] {
   return Array.isArray(value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function strictCheck(

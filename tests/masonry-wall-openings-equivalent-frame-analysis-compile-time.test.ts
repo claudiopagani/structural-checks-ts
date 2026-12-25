@@ -62,3 +62,25 @@ void test("masonry wall-opening equivalent-frame analyses expose strict consumer
   assert.equal(equivalentFrameResult.applicationId, "masonry-wall-openings");
   assert.equal(pierComparisonResult.applicationId, "masonry-wall-openings");
 });
+
+void test("pier and alignment comparisons keep the terminal plateau sample", () => {
+  const results = [
+    new AlignmentEquivalentFramePushoverAnalysis().analyze(equivalentFrameInput),
+    new MasonryPierCapacityCurveComparisonAnalysis().analyze(pierComparisonInput),
+  ];
+  for (const result of results) {
+    assert.equal(result.status, "ok");
+    const { comparison } = result.outputs;
+    assert.ok(comparison && typeof comparison === "object" && "sampledCurvePoints" in comparison);
+    const samples = comparison.sampledCurvePoints;
+    assert.ok(Array.isArray(samples));
+    assert.deepEqual(samples.at(-1), {
+      id: "sample-9",
+      displacement: 0.03,
+      aggregatedBaseShear: 5017.499608,
+      femBaseShear: 5017.499608,
+      delta: 0,
+      variationPercent: 0,
+    });
+  }
+});

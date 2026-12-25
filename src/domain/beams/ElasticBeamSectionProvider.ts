@@ -19,6 +19,42 @@ export interface ElasticBeamSectionProperties extends BeamRotationProperties {
   shearRigidityZ: number | null | undefined;
 }
 
+// Shared by the steel, timber and XLAM section providers.
+export interface ProviderBeamProperties extends BeamRotationProperties {
+  units: BeamUnits;
+  metadata: Record<string, unknown>;
+  shearCorrectionFactor: number | null;
+}
+
+export function rotateProperties(
+  properties: ProviderBeamProperties,
+  sectionRotation: number | SectionRotationInput | null | undefined,
+  flexuralRigidityY: number,
+  flexuralRigidityZ: number | null,
+  shearRigidityY: number | null,
+  shearRigidityZ: number | null,
+): ElasticBeamSectionProperties {
+  const rotated = applySectionRotationToBeamProperties({
+    properties,
+    sectionRotation,
+    flexuralRigidityY,
+    flexuralRigidityZ,
+    shearRigidityY,
+    shearRigidityZ,
+  });
+
+  return {
+    ...rotated,
+    units: properties.units,
+    metadata: rotated.metadata ?? properties.metadata,
+    shearCorrectionFactor: properties.shearCorrectionFactor,
+    flexuralRigidityY: rotated.flexuralRigidityY ?? rotated.flexuralRigidity,
+    flexuralRigidityZ: rotated.flexuralRigidityZ ?? null,
+    shearRigidityY: rotated.shearRigidityY ?? rotated.shearRigidity,
+    shearRigidityZ: rotated.shearRigidityZ ?? null,
+  };
+}
+
 export interface BeamMaterialLike {
   elasticModulus?: number | null;
   shearModulus?: number | null;

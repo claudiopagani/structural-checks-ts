@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 
+import { indexFirstBy } from "../../core/indexFirstBy.js";
 import type {
   FemEntityMappingContract,
   FemJsonObject,
@@ -261,17 +262,16 @@ function classifyShellNormal(
 
 function modelCharacteristicLength(model: GlobalFemModelContract): number {
   if (model.nodes.length === 0) return 1;
-  const values = model.nodes.map((node) => node.coordinates);
-  const minimum = {
-    x: Math.min(...values.map((item) => item.x)),
-    y: Math.min(...values.map((item) => item.y)),
-    z: Math.min(...values.map((item) => item.z)),
-  };
-  const maximum = {
-    x: Math.max(...values.map((item) => item.x)),
-    y: Math.max(...values.map((item) => item.y)),
-    z: Math.max(...values.map((item) => item.z)),
-  };
+  const minimum = { x: Infinity, y: Infinity, z: Infinity };
+  const maximum = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const { coordinates } of model.nodes) {
+    minimum.x = Math.min(minimum.x, coordinates.x);
+    minimum.y = Math.min(minimum.y, coordinates.y);
+    minimum.z = Math.min(minimum.z, coordinates.z);
+    maximum.x = Math.max(maximum.x, coordinates.x);
+    maximum.y = Math.max(maximum.y, coordinates.y);
+    maximum.z = Math.max(maximum.z, coordinates.z);
+  }
   return Math.max(norm(subtract(maximum, minimum)), 1);
 }
 
@@ -416,7 +416,8 @@ function connectedShellComponents(
     for (let index = 0; index < element.nodeIds.length; index += 1) {
       const first = element.nodeIds[index];
       const second = element.nodeIds[(index + 1) % element.nodeIds.length];
-      const key = [first, second].sort().join("|");
+      // Node identifiers may themselves contain separators.
+      const key = JSON.stringify([first, second].sort());
       if (!edgeOwners.has(key)) edgeOwners.set(key, []);
       edgeOwners.get(key)?.push(element);
     }
@@ -602,7 +603,10 @@ function proposeMembers(
       lineElementIds: component,
       classification: {
         ...representative,
-        confidence: Math.min(...component.map((id) => classificationById.get(id)?.confidence ?? 0)),
+        confidence: component.reduce(
+          (minimum, id) => Math.min(minimum, classificationById.get(id)?.confidence ?? 0),
+          Infinity,
+        ),
         evidence: [
           ...representative.evidence,
           component.length > 1
@@ -687,21 +691,23 @@ function proposeSurfaces(
   return surfaces;
 }
 
-function clusterElevations(
-  values: readonly number[],
-  tolerance: number,
-): { readonly values: readonly number[]; readonly mean: number }[] {
-  const clusters: { values: number[]; mean: number }[] = [];
-  for (const value of [...values].sort((left, right) => left - right)) {
-    const last = clusters.at(-1);
-    if (!last || Math.abs(value - last.mean) > tolerance) {
-      clusters.push({ values: [value], mean: value });
+function clusterElevations(values: number[], tolerance: number): number[] {
+  const means: number[] = [];
+  let sum = 0;
+  let count = 0;
+  for (const value of values.sort((left, right) => left - right)) {
+    const last = means.at(-1);
+    if (last === undefined || Math.abs(value - last) > tolerance) {
+      means.push(value);
+      sum = value;
+      count = 1;
     } else {
-      last.values.push(value);
-      last.mean = last.values.reduce((sum, item) => sum + item, 0) / last.values.length;
+      sum += value;
+      count += 1;
+      means[means.length - 1] = sum / count;
     }
   }
-  return clusters;
+  return means;
 }
 
 function proposeDiaphragms(
@@ -729,16 +735,18 @@ function proposeDiaphragms(
   for (const constraint of model.constraints) {
     if (!/(diaphragm|rigid[-_ ]?floor|rigid[-_ ]?plane)/i.test(constraint.type)) continue;
     const nodeIds = [constraint.masterNodeId, ...(constraint.slaveNodeIds ?? [])];
-    const elevations = nodeIds
-      .map((nodeId) => nodeIndex.get(nodeId)?.coordinates)
-      .filter((point): point is FemVector3 => point !== undefined)
-      .map((point) => verticalCoordinate(point, origin, upward));
-    if (
-      elevations.length < 3 ||
-      Math.max(...elevations) - Math.min(...elevations) > elevationTolerance
-    ) {
-      continue;
+    let minimum = Infinity;
+    let maximum = -Infinity;
+    let count = 0;
+    for (const nodeId of nodeIds) {
+      const node = nodeIndex.get(nodeId);
+      if (!node) continue;
+      const elevation = verticalCoordinate(node.coordinates, origin, upward);
+      minimum = Math.min(minimum, elevation);
+      maximum = Math.max(maximum, elevation);
+      count += 1;
     }
+    if (count < 3 || maximum - minimum > elevationTolerance) continue;
     coveredConstraints.add(constraint.id);
     diaphragms.push({
       id: `proposed-diaphragm:${constraint.id}`,
@@ -758,6 +766,35 @@ function proposeDiaphragms(
   return { diaphragms, coveredConstraints };
 }
 
+// Search sorted levels while visiting entities in model order. Overlapping
+// tolerance intervals must retain every match, including both endpoints.
+function idsAtLevels<T extends { readonly id: string }>(
+  levels: readonly number[],
+  entities: readonly T[],
+  elevationOf: (entity: T) => number,
+  tolerance: number,
+): string[][] {
+  const buckets = levels.map((elevation) => ({ elevation, ids: [] as string[] }));
+  const sorted = [...buckets].sort((a, b) => a.elevation - b.elevation);
+  if (sorted.length === 0) return [];
+  for (const entity of entities) {
+    const value = elevationOf(entity);
+    let low = 0;
+    let high = sorted.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (value - sorted[middle]!.elevation > tolerance) low = middle + 1;
+      else high = middle;
+    }
+    for (let index = low; index < sorted.length; index += 1) {
+      const bucket = sorted[index]!;
+      if (!(Math.abs(value - bucket.elevation) <= tolerance)) break;
+      bucket.ids.push(entity.id);
+    }
+  }
+  return buckets.map(({ ids }) => ids);
+}
+
 function proposeStoreys(
   model: GlobalFemModelContract,
   mapping: FemEntityMappingContract | null | undefined,
@@ -770,9 +807,10 @@ function proposeStoreys(
 ): GlobalFemClassifiedStorey[] {
   const storeys: GlobalFemClassifiedStorey[] = [];
   const mappedIds = new Set<string>();
+  const modelStoreys = indexFirstBy(model.storeys, (storey) => storey.id);
   for (const storey of mapping?.storeys ?? []) {
     mappedIds.add(storey.storeyId);
-    const modelStorey = model.storeys.find((item) => item.id === storey.storeyId);
+    const modelStorey = modelStoreys.get(storey.storeyId);
     storeys.push({
       id: storey.id,
       storeyId: storey.storeyId,
@@ -783,20 +821,21 @@ function proposeStoreys(
     });
   }
 
-  for (const modelStorey of model.storeys) {
-    if (mappedIds.has(modelStorey.id)) continue;
+  const nodesAtLevels = (levels: number[]) =>
+    idsAtLevels(
+      levels,
+      model.nodes,
+      (node) => verticalCoordinate(node.coordinates, origin, upward),
+      tolerance,
+    );
+  const unmapped = model.storeys.filter((storey) => !mappedIds.has(storey.id));
+  const explicitNodes = nodesAtLevels(unmapped.map((storey) => storey.elevation));
+  for (const [index, modelStorey] of unmapped.entries()) {
     storeys.push({
       id: `proposed-storey:${modelStorey.id}`,
       storeyId: modelStorey.id,
       elevation: modelStorey.elevation,
-      nodeIds: model.nodes
-        .filter(
-          (node) =>
-            Math.abs(
-              verticalCoordinate(node.coordinates, origin, upward) - modelStorey.elevation,
-            ) <= tolerance,
-        )
-        .map((node) => node.id),
+      nodeIds: explicitNodes[index]!,
       diaphragmIds: [...modelStorey.diaphragmIds],
       classification: classification({
         role: "storey",
@@ -811,45 +850,40 @@ function proposeStoreys(
 
   if (model.storeys.length > 0 || storeys.length > 0) return storeys;
 
-  const candidateElevations: number[] = [];
+  const elevatedDiaphragms: { id: string; elevation: number }[] = [];
   for (const diaphragm of diaphragms) {
     const points = diaphragm.nodeIds
       .map((nodeId) => nodeIndex.get(nodeId)?.coordinates)
       .filter((point): point is FemVector3 => point !== undefined);
     if (points.length > 0) {
-      candidateElevations.push(verticalCoordinate(averagePoints(points), origin, upward));
+      elevatedDiaphragms.push({
+        id: diaphragm.id,
+        elevation: verticalCoordinate(averagePoints(points), origin, upward),
+      });
     }
   }
+  const candidateElevations = elevatedDiaphragms.map(({ elevation }) => elevation);
   for (const surface of surfaces) {
     if (surface.classification.role === "slab" && surface.centroid) {
       candidateElevations.push(verticalCoordinate(surface.centroid, origin, upward));
     }
   }
 
-  return clusterElevations(candidateElevations, tolerance).map((cluster, index) => {
-    const elevation = cluster.mean;
+  const levels = clusterElevations(candidateElevations, tolerance);
+  const inferredNodes = nodesAtLevels(levels);
+  const inferredDiaphragms = idsAtLevels(
+    levels,
+    elevatedDiaphragms,
+    (item) => item.elevation,
+    tolerance,
+  );
+  return levels.map((elevation, index) => {
     return {
       id: `proposed-storey:${index + 1}`,
       storeyId: `proposed-level:${index + 1}`,
       elevation,
-      nodeIds: model.nodes
-        .filter(
-          (node) =>
-            Math.abs(verticalCoordinate(node.coordinates, origin, upward) - elevation) <= tolerance,
-        )
-        .map((node) => node.id),
-      diaphragmIds: diaphragms
-        .filter((diaphragm) => {
-          const points = diaphragm.nodeIds
-            .map((nodeId) => nodeIndex.get(nodeId)?.coordinates)
-            .filter((point): point is FemVector3 => point !== undefined);
-          return (
-            points.length > 0 &&
-            Math.abs(verticalCoordinate(averagePoints(points), origin, upward) - elevation) <=
-              tolerance
-          );
-        })
-        .map((diaphragm) => diaphragm.id),
+      nodeIds: inferredNodes[index]!,
+      diaphragmIds: inferredDiaphragms[index]!,
       classification: classification({
         role: "storey",
         status: "proposed",
@@ -917,10 +951,10 @@ function proposeJoints(
         source: "connectivity-and-role-inference",
         confidence: ambiguous
           ? 0
-          : Math.min(
-              ...incident.map(
-                ({ element }) => memberByElement.get(element.id)?.classification.confidence ?? 0,
-              ),
+          : incident.reduce(
+              (minimum, { element }) =>
+                Math.min(minimum, memberByElement.get(element.id)?.classification.confidence ?? 0),
+              Infinity,
             ),
         evidence: ["incident-beam-and-column-candidates-at-common-fem-node"],
         requiresConfirmation: true,
@@ -930,21 +964,10 @@ function proposeJoints(
   return joints;
 }
 
-function proposalWarnings(
-  proposal: Pick<
-    GlobalFemStructuralClassificationProposal,
-    "members" | "surfaces" | "storeys" | "diaphragms" | "joints"
-  >,
-): GlobalFemClassificationDiagnostic[] {
-  const all = [
-    ...proposal.members,
-    ...proposal.surfaces,
-    ...proposal.storeys,
-    ...proposal.diaphragms,
-    ...proposal.joints,
-  ];
-  const proposed = all.filter((item) => item.classification.status === "proposed").length;
-  const ambiguous = all.filter((item) => item.classification.status === "ambiguous").length;
+function proposalWarnings({
+  proposed,
+  ambiguous,
+}: GlobalFemStructuralClassificationProposal["summary"]): GlobalFemClassificationDiagnostic[] {
   const warnings: GlobalFemClassificationDiagnostic[] = [];
   if (proposed > 0) {
     warnings.push({
@@ -1012,12 +1035,10 @@ export function classifyGlobalFemStructuralEntities({
   const joints = proposeJoints(model, mapping, members, policy);
 
   const proposalEntities = { members, surfaces, storeys, diaphragms, joints };
-  const allEntities = [members, surfaces, storeys, diaphragms, joints].flat();
-  const summary = {
-    confirmed: allEntities.filter((item) => item.classification.status === "confirmed").length,
-    proposed: allEntities.filter((item) => item.classification.status === "proposed").length,
-    ambiguous: allEntities.filter((item) => item.classification.status === "ambiguous").length,
-  };
+  const summary = { confirmed: 0, proposed: 0, ambiguous: 0 };
+  for (const entities of Object.values(proposalEntities)) {
+    for (const entity of entities) summary[entity.classification.status] += 1;
+  }
   const proposal = {
     schema: "strutture-js/fem-structural-classification-proposal" as const,
     version: GLOBAL_FEM_CLASSIFICATION_PROPOSAL_VERSION,
@@ -1034,7 +1055,7 @@ export function classifyGlobalFemStructuralEntities({
     },
     ...proposalEntities,
     diagnostics,
-    warnings: proposalWarnings(proposalEntities),
+    warnings: proposalWarnings(summary),
     summary,
   };
   return proposal;

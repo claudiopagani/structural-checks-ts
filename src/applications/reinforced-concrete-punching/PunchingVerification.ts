@@ -1,3 +1,4 @@
+import { isFiniteNumber } from "../../core/validation.js";
 import {
   VerificationResult,
   type VerificationCheck,
@@ -79,10 +80,6 @@ interface PunchingCalculation {
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 function requiredNumber(value: unknown, label: string): number {

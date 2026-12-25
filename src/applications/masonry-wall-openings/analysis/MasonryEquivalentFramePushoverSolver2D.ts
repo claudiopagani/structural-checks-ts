@@ -1,3 +1,4 @@
+import { isRecord } from "../../../core/validation.js";
 import {
   DisplacementControlNonlinearStaticSolver2D,
   type DisplacementControlEvaluation,
@@ -49,10 +50,6 @@ export interface MasonryEquivalentFramePushoverSolver2DSolveInput {
   maxIterations?: number;
   maxSteps?: number;
   yieldTolerance?: number;
-}
-
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isUnknownArray(value: unknown): value is readonly unknown[] {

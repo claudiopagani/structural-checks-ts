@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
@@ -19,20 +19,52 @@ function parseSuite(arguments_: readonly string[]): TestSuite {
   return suite;
 }
 
-function isLegacyParityTest(source: string): boolean {
-  return source.includes("strutture-js") || source.includes("STRUTTURE_JS_BASELINE_PATH");
+// Historical tests predating the -live-parity suffix. Provenance comments and
+// serialized schema identifiers also occur in independent TypeScript tests.
+const historicalFiles = new Set([
+  "application-api-parity.test.ts",
+  "baseline-parity.test.ts",
+  "concrete-baseline-parity.test.ts",
+  "concrete-beam-detailing.test.ts",
+  "concrete-beam-member.test.ts",
+  "concrete-column-detailing.test.ts",
+  "concrete-column-member.test.ts",
+  "concrete-isolated-footing.test.ts",
+  "concrete-moment-curvature.test.ts",
+  "concrete-plate.test.ts",
+  "concrete-punching.test.ts",
+  "concrete-resistance-baseline-parity.test.ts",
+  "concrete-service-stress.test.ts",
+  "concrete-shear.test.ts",
+  "concrete-torsion.test.ts",
+  "concrete-wall.test.ts",
+  "domain-math.test.ts",
+  "fem-beam-preprocessor.test.ts",
+  "fem-frame-2d.test.ts",
+  "foundation-beam-analysis.test.ts",
+  "geotechnical-axial-pile.test.ts",
+  "material-baseline-parity.test.ts",
+  "package-subpath-consumers.test.ts",
+  "rc-cracked-deflection.test.ts",
+  "reinforced-concrete-beam-column-joint.test.ts",
+  "reinforced-concrete-foundation-beam.test.ts",
+  "reinforced-concrete-plates-documentation-parity.test.ts",
+  "reinforced-concrete-strut-and-tie.test.ts",
+  "single-beam-analysis.test.ts",
+]);
+
+function isLegacyParityTest(fileName: string): boolean {
+  return fileName.endsWith("-live-parity.test.ts") || historicalFiles.has(fileName);
 }
 
 const suite = parseSuite(process.argv.slice(2));
 const testFiles = (await readdir(testsRoot))
   .filter((fileName) => fileName.endsWith(".test.ts"))
   .sort((a, b) => a.localeCompare(b));
-const classified = await Promise.all(
-  testFiles.map(async (fileName) => ({
-    fileName,
-    legacyParity: isLegacyParityTest(await readFile(path.join(testsRoot, fileName), "utf8")),
-  })),
-);
+const classified = testFiles.map((fileName) => ({
+  fileName,
+  legacyParity: isLegacyParityTest(fileName),
+}));
 const selected = classified.filter((item) => {
   if (suite === "all") return true;
   return suite === "legacy-parity" ? item.legacyParity : !item.legacyParity;

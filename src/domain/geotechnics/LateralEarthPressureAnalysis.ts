@@ -1,3 +1,4 @@
+import { errorMessage } from "../../core/validation.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -201,10 +202,6 @@ interface SeismicCalculationOptions
 
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function errorName(error: unknown): string {

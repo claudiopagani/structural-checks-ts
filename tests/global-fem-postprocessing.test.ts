@@ -2,8 +2,6 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import {
   GLOBAL_FEM_POSTPROCESSING_PROFILES,
@@ -26,34 +24,11 @@ import type {
   GlobalFemStructuralClassificationProposal,
   GlobalFemVerificationReadinessReport,
 } from "../dist/index.js";
-import type { MutableGlobalFemBuildingFixture } from "./fixtures/globalFemBuildingFixtureAdapter.js";
-
-interface RuntimeFixtureAdapter {
-  readonly createGlobalFemBuildingFixture: () => MutableGlobalFemBuildingFixture;
-}
+import { createGlobalFemBuildingFixture } from "./fixtures/globalFemBuildingFixtureAdapter.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-
-function runtimeFixtureAdapter(value: unknown): RuntimeFixtureAdapter {
-  assert.ok(isRecord(value));
-  assert.equal(typeof value.createGlobalFemBuildingFixture, "function");
-  return {
-    createGlobalFemBuildingFixture:
-      value.createGlobalFemBuildingFixture as () => MutableGlobalFemBuildingFixture,
-  };
-}
-
-const fixtureAdapter = runtimeFixtureAdapter(
-  await import(
-    pathToFileURL(
-      path.resolve(import.meta.dirname, "fixtures", "globalFemBuildingFixtureAdapter.ts"),
-    ).href
-  ),
-);
-const createGlobalFemBuildingFixture = (): MutableGlobalFemBuildingFixture =>
-  fixtureAdapter.createGlobalFemBuildingFixture();
 
 interface SerializedValidation {
   readonly ok: boolean;
@@ -496,4 +471,118 @@ void test("partial solver results remain usable for explicitly available result 
   assert.equal(output.status, RESULT_STATUS.OK);
   assert.equal(outputValues.readiness.assessments[0]?.status, "ready");
   assert.ok(output.warnings.some((item) => isRecord(item) && item.code === "FEM_ANALYSIS_PARTIAL"));
+});
+
+void test("shell connectivity distinguishes node IDs containing edge separators", () => {
+  const { model } = createGlobalFemBuildingFixture();
+  const slab = atRequired(model.shellElements, 0, "slab template");
+  const ids = ["a", "b|c", "u", "a|b", "c", "v"];
+  const result = classifyGlobalFemStructuralEntities({
+    model: {
+      ...model,
+      nodes: ids.map((id, i) => ({
+        id,
+        coordinates: {
+          x: i % 3 === 1 ? 1 : 0,
+          y: Math.floor(i / 3) * 3 + (i % 3 === 2 ? 1 : 0),
+          z: 0,
+        },
+      })),
+      lineElements: [],
+      constraints: [],
+      diaphragms: [],
+      storeys: [],
+      shellElements: [
+        { ...slab, id: "s1", nodeIds: ["a", "b|c", "u"] },
+        { ...slab, id: "s2", nodeIds: ["a|b", "c", "v"] },
+      ],
+    },
+  });
+  assert.deepEqual(
+    result.surfaces.map((surface) => surface.shellElementIds),
+    [["s1"], ["s2"]],
+  );
+});
+
+void test("storey membership preserves model order and all overlapping tolerance boundaries", () => {
+  const { model } = createGlobalFemBuildingFixture();
+  const levels = [2, 0, 1, 2];
+  const heights = [3, 0, 1, -1, 3.00001, 2, 0.5];
+  const { storeys } = classifyGlobalFemStructuralEntities({
+    model: {
+      ...model,
+      nodes: heights.map((z, i) => ({ id: String(i), coordinates: { x: i, y: 0, z } })),
+      lineElements: [],
+      shellElements: [],
+      constraints: [],
+      diaphragms: [],
+      storeys: levels.map((elevation, levelIndex) => ({
+        id: String(levelIndex),
+        name: String(levelIndex),
+        levelIndex,
+        elevation,
+        diaphragmIds: [],
+      })),
+    },
+    policy: { storeys: { elevationTolerance: 1 } },
+  });
+  assert.deepEqual(
+    storeys.map((item) => item.elevation),
+    levels,
+  );
+  assert.deepEqual(
+    storeys.map((item) => item.nodeIds),
+    levels.map((level) =>
+      heights.flatMap((height, index) => (Math.abs(height - level) <= 1 ? [String(index)] : [])),
+    ),
+  );
+});
+
+void test("inferred levels reuse diaphragm elevations and retain diaphragm order", () => {
+  const { model } = createGlobalFemBuildingFixture();
+  const diaphragm = atRequired(model.diaphragms, 0, "diaphragm template");
+  const heights = [3.125, 6, 3, 3.25];
+  const { storeys } = classifyGlobalFemStructuralEntities({
+    model: {
+      ...model,
+      nodes: heights.map((z, i) => ({ id: String(i), coordinates: { x: i, y: 0, z } })),
+      lineElements: [],
+      shellElements: [],
+      constraints: [],
+      storeys: [],
+      diaphragms: heights.map((_, i) => ({
+        ...diaphragm,
+        id: "d" + String(i),
+        nodeIds: [String(i)],
+      })),
+    },
+    policy: { storeys: { elevationTolerance: 0.2 } },
+  });
+  assert.deepEqual(
+    storeys.map((item) => [item.elevation, item.nodeIds, item.diaphragmIds]),
+    [
+      [3.125, ["0", "2", "3"], ["d0", "d2", "d3"]],
+      [6, ["1"], ["d1"]],
+    ],
+  );
+});
+
+void test("large FEM node sets do not depend on the engine argument limit", () => {
+  const { model } = createGlobalFemBuildingFixture();
+  const nodes = Array.from({ length: 150000 }, (_, x) => ({
+    id: String(x),
+    coordinates: { x, y: 0, z: 0 },
+  }));
+  const result = classifyGlobalFemStructuralEntities({
+    model: {
+      ...model,
+      nodes,
+      lineElements: [],
+      shellElements: [],
+      constraints: [],
+      diaphragms: [],
+      storeys: [],
+    },
+  });
+  assert.equal(result.policy?.resolved.characteristicLength, nodes.length - 1);
 });

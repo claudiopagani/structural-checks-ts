@@ -1,3 +1,11 @@
+import { isRecord } from "../../../core/validation.js";
+import {
+  freezeDefinitions,
+  cloneRecord,
+  finitePositive,
+  finiteNonNegative,
+  nonEmptyString,
+} from "../actionInputs.js";
 import { CalculationResult } from "../../../core/results/CalculationResult.js";
 import { createNTC2018SeismicAction } from "./createNTC2018Action.js";
 
@@ -7,24 +15,6 @@ const AG_UNIT = "g";
 const PERIOD_UNIT = "s";
 
 type JsonRecord = Record<string, unknown>;
-type ReadonlyJsonRecord = Readonly<Record<string, unknown>>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-type DefinitionWithId<TDefinition extends Record<string, unknown>> = Readonly<
-  TDefinition & { id: string }
->;
-
-function freezeDefinitions<TDefinition extends Record<string, unknown>>(
-  definitions: Record<string, TDefinition>,
-): Readonly<Record<string, DefinitionWithId<TDefinition>>> {
-  const entries: Array<[string, DefinitionWithId<TDefinition>]> = Object.entries(definitions).map(
-    ([id, definition]) => [id, Object.freeze({ id, ...definition })],
-  );
-  return Object.freeze(Object.fromEntries(entries));
-}
 
 export const NTC2018_SEISMIC_REFERENCES = Object.freeze({
   hazardParameters: "D.M. 17/01/2018, NTC 2018, section 3.2; D.M. 14/01/2008, Annexes A and B",
@@ -164,42 +154,6 @@ export const NTC2018_TOPOGRAPHIC_AMPLIFICATION_MAXIMA: Readonly<
     maximumCoefficient: 1.4,
   },
 });
-
-function cloneRecord(value: ReadonlyJsonRecord): JsonRecord {
-  const serialized = JSON.stringify(value);
-  if (serialized === undefined) {
-    throw new Error("Unable to clone a non-serializable value.");
-  }
-  const parsed: unknown = JSON.parse(serialized);
-  if (!isRecord(parsed)) {
-    throw new Error("Expected a serializable object.");
-  }
-  return parsed;
-}
-
-function finitePositive(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(`${label} must be a finite positive number.`);
-  }
-
-  return value;
-}
-
-function finiteNonNegative(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(`${label} must be a finite non-negative number.`);
-  }
-
-  return value;
-}
-
-function nonEmptyString(value: unknown, label: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`${label} must be a non-empty string.`);
-  }
-
-  return value.trim();
-}
 
 function optionalNonEmptyString(value: unknown, label: string): string | null {
   return value == null ? null : nonEmptyString(value, label);

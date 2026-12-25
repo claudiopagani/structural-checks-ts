@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/applications/masonry-wall-openings/analysis/AlignmentStaticAnalysis.js.
 
+import { errorMessage } from "../../../core/validation.js";
 import { CalculationResult } from "../../../core/results/CalculationResult.js";
 import { round, uniqueStrings } from "../../../core/results/checkUtils.js";
 import {
@@ -239,10 +240,6 @@ function readString(value: unknown, key: string): string | null {
 function readBoolean(value: unknown, key: string): boolean | null {
   const result = read(value, key);
   return typeof result === "boolean" ? result : null;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function isBeamSectionProvider(value: unknown): value is BeamSectionProviderLike {

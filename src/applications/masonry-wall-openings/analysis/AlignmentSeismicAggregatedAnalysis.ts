@@ -1,3 +1,5 @@
+import { roundCurvePoints, buildAggregateCapacityCurve } from "./capacityCurves.js";
+import { isFiniteNumber, errorMessage } from "../../../core/validation.js";
 import { CalculationResult } from "../../../core/results/CalculationResult.js";
 import { round, uniqueStrings } from "../../../core/results/checkUtils.js";
 import { createUnitResolver } from "../../../domain/units/UnitSystem.js";
@@ -162,8 +164,6 @@ interface RingFrameContribution extends JsonRecord {
   metadata?: JsonRecord;
 }
 
-type Contributor = PierContribution | RingFrameContribution;
-
 interface AlignmentSeismicAggregatedAnalysisOutputs extends JsonRecord {
   stage: string;
   topRotation: TopRotation;
@@ -188,16 +188,8 @@ function isRecord(value: unknown): value is JsonRecord {
   return value !== null && typeof value === "object";
 }
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
 function finiteOrUndefined(value: unknown): number | undefined {
   return isFiniteNumber(value) ? value : undefined;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function compatibilityString(value: unknown): string {
@@ -303,54 +295,6 @@ function normalizeCurvePoint(
       : finiteOrUndefined(point.controlDisplacement),
     baseShear: isFiniteNumber(point.baseShear) ? point.baseShear : finiteOrUndefined(point.force),
   };
-}
-
-function interpolateCurve(points: readonly CurvePoint[] = [], displacement: number): number {
-  if (!Number.isFinite(displacement) || points.length === 0) {
-    return 0;
-  }
-
-  const firstPoint = points[0];
-  if (!firstPoint) {
-    return 0;
-  }
-
-  if (displacement <= firstPoint.displacement + EPS) {
-    return firstPoint.baseShear;
-  }
-
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const startPoint = points[index];
-    const endPoint = points[index + 1];
-
-    if (!startPoint || !endPoint) {
-      continue;
-    }
-
-    if (displacement > endPoint.displacement + EPS) {
-      continue;
-    }
-
-    const deltaDisplacement = endPoint.displacement - startPoint.displacement;
-
-    if (deltaDisplacement <= EPS) {
-      return endPoint.baseShear;
-    }
-
-    const ratio = (displacement - startPoint.displacement) / deltaDisplacement;
-
-    return startPoint.baseShear + ratio * (endPoint.baseShear - startPoint.baseShear);
-  }
-
-  return points.at(-1)?.baseShear ?? 0;
-}
-
-function roundCurvePoints(points: readonly CurvePoint[] = []): CurvePoint[] {
-  return points.map((point) => ({
-    id: point.id,
-    displacement: round(point.displacement),
-    baseShear: round(point.baseShear),
-  }));
 }
 
 function buildPierContribution({
@@ -861,27 +805,6 @@ function buildRingFrameContribution({
       metadata: {},
     };
   }
-}
-
-function buildAggregateCapacityCurve(contributors: readonly Contributor[] = []): CurvePoint[] {
-  const displacements = [
-    ...new Set(
-      contributors.flatMap((contributor) =>
-        contributor.curvePoints.map((point) => point.displacement),
-      ),
-    ),
-  ]
-    .filter(Number.isFinite)
-    .sort((left, right) => left - right);
-
-  return displacements.map((displacement, index) => ({
-    id: `global-point-${index + 1}`,
-    displacement,
-    baseShear: contributors.reduce(
-      (sum, contributor) => sum + interpolateCurve(contributor.curvePoints, displacement),
-      0,
-    ),
-  }));
 }
 
 export class AlignmentSeismicAggregatedAnalysis {

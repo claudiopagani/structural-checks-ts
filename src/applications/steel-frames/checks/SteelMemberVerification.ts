@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/applications/steel-frames/checks/SteelMemberVerification.js.
 
+import { isRecord } from "../../../core/validation.js";
 import {
   VerificationResult,
   type VerificationCheck,
@@ -103,10 +104,6 @@ type SteelMemberCheck = JsonRecord & {
   utilizationRatio: number | null;
   metadata?: JsonRecord;
 };
-
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function isUnknownArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);

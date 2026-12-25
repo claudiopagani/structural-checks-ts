@@ -38,7 +38,10 @@ applications -> norms -> domain
 ```
 
 `domain` does not import `norms` or `applications`. `norms` does not import `applications`. Shared
-result contracts may live under `core`; they must remain independent of product and solver types.
+result contracts and small input and lookup helpers may live under `core`. They must remain
+independent of the other layers, products and solvers.
+[Decision 0024](decisions/0024-internal-reuse-and-verification.md) describes the ownership of shared
+operations and the checks that enforce these boundaries.
 
 Consumers use only entry points declared by `package.json#exports`. A file under `src/` is not
 public merely because it exists.

@@ -1,3 +1,5 @@
+import { isRecord } from "../../core/validation.js";
+import { finite, positive } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   createUnitResolver,
@@ -113,10 +115,6 @@ interface GroundAnchorResultOptions {
   metadata?: Record<string, unknown>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function property(value: unknown, key: string): unknown {
   return value !== null && typeof value === "object" ? Reflect.get(value, key) : undefined;
 }
@@ -127,18 +125,6 @@ function hasToJSON(value: unknown): value is { toJSON(): unknown } {
     typeof value === "object" &&
     typeof Reflect.get(value, "toJSON") === "function"
   );
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function positive(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number <= 0) throw new Error(`${label} must be positive.`);
-  return number;
 }
 
 function point(

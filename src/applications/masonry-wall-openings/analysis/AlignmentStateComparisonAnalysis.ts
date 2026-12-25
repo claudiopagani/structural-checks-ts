@@ -1,3 +1,4 @@
+import { isFiniteNumber } from "../../../core/validation.js";
 import { CalculationResult } from "../../../core/results/CalculationResult.js";
 import { round, uniqueStrings } from "../../../core/results/checkUtils.js";
 import {
@@ -57,10 +58,6 @@ export type AlignmentStateComparisonAnalysisResult =
 const APPLICATION_ID = "masonry-wall-openings";
 const DEFAULT_STIFFNESS_TOLERANCE_RATIO = 0.15;
 const EPS = 1e-9;
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
 
 function resolveStiffnessToleranceRatio(options: JsonRecord = {}): number {
   const candidate =

@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/applications/timber-concrete-composite-beams/analysis/TimberConcreteCompositeBeamSectionProvider.js.
 
+import { isRecord, isFiniteNumber } from "../../../core/validation.js";
 import type {
   BeamUnits,
   ElasticBeamSectionProperties,
@@ -90,18 +91,10 @@ export interface TimberConcreteCompositeBeamGammaProperties {
   inertiaEffSle: number;
 }
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
 function assertPositive(value: unknown, label: string): asserts value is number {
   if (!isFiniteNumber(value) || value <= 0) {
     throw new Error(`${label} must be a positive number.`);
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function readProperty(value: unknown, key: string): unknown {

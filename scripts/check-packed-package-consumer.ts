@@ -44,7 +44,12 @@ function parsePackOutput<T>(output: string): T {
   return JSON.parse(output.slice(jsonStart)) as T;
 }
 
-await runNpm(["run", "build"], repositoryRoot);
+// release:verify has already built and exercised prepack via check:package.
+// Standalone checks still start from a clean build. Both pack commands must
+// read the exact same dist tree as the application directory enumeration.
+if (!process.argv.includes("--use-existing-build")) {
+  await runNpm(["run", "build"], repositoryRoot);
+}
 
 const applicationDirectories = (
   await readdir(path.join(repositoryRoot, "dist", "applications"), { withFileTypes: true })
@@ -65,12 +70,15 @@ await mkdir(consumerDirectory, { recursive: true });
 try {
   const dryRun = parsePackOutput<
     Array<{ name: string; version: string; files?: Array<{ path: string }> }>
-  >(await runNpm(["pack", "--dry-run", "--json"], repositoryRoot));
+  >(await runNpm(["pack", "--ignore-scripts", "--dry-run", "--json"], repositoryRoot));
   assert.equal(dryRun[0]?.name, packageJson.name);
   assert.equal(dryRun[0]?.version, packageJson.version);
   assert.ok((dryRun[0]?.files ?? []).some((file) => file.path === "dist/index.js"));
 
-  await runNpm(["pack", "--json", "--pack-destination", packDirectory], repositoryRoot);
+  await runNpm(
+    ["pack", "--ignore-scripts", "--json", "--pack-destination", packDirectory],
+    repositoryRoot,
+  );
   const packedFiles = await readdir(packDirectory);
   const tarball = packedFiles.find((file) => file.endsWith(".tgz"));
   assert.ok(tarball, "npm pack did not produce a tarball.");

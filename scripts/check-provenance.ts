@@ -123,6 +123,15 @@ for (const fileName of sliceFileNames) {
   slices.push(parsed);
 }
 
+// Decision 0024. Keep the migration manifests frozen and verify both successors
+// of the original slab analysis after separating load enumeration from NTC policy.
+const relocatedTargets = new Map<string, readonly string[]>([
+  [
+    "src/domain/slabs/NTC2018SlabLoadAnalysis.ts",
+    ["src/domain/slabs/leadingLoadCases.ts", "src/norms/ntc2018/loads/NTC2018SlabLoadAnalysis.ts"],
+  ],
+]);
+
 let recordCount = 0;
 for (const slice of slices) {
   if (recordedRevision.length > 0 && slice.source.revision !== recordedRevision) {
@@ -134,10 +143,13 @@ for (const slice of slices) {
   recordCount += records.length;
   for (const record of records) {
     if (record.targetPath !== undefined) {
-      try {
-        await access(path.join(repositoryRoot, record.targetPath));
-      } catch {
-        errors.push(`${slice.sliceId}: migrated target is missing: ${record.targetPath}.`);
+      const targets = relocatedTargets.get(record.targetPath) ?? [record.targetPath];
+      for (const target of targets) {
+        try {
+          await access(path.join(repositoryRoot, target));
+        } catch {
+          errors.push(`${slice.sliceId}: migrated target is missing: ${target}.`);
+        }
       }
     }
   }

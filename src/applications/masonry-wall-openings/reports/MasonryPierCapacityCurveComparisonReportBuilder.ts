@@ -1,3 +1,4 @@
+import { isRecord } from "../../../core/validation.js";
 import {
   MasonryPierCapacityCurveComparisonMarkdownRenderer,
   type MasonryPierCapacityCurveComparisonReport,
@@ -120,10 +121,6 @@ function templateString(value: unknown): string {
   }
 
   return sourceString(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isUnknownFunction(

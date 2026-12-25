@@ -1,3 +1,4 @@
+import { finite } from "./numericInput.js";
 import {
   assertExplicitUnitSystem,
   type UnitSystem,
@@ -57,12 +58,6 @@ export interface GeotechnicalDesignSituationInput {
   normativeContext?: SoilRecord;
   units?: UnitSystemInput | null;
   metadata?: SoilRecord;
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
 }
 
 function normalizeStringMap(value: unknown, label: string): Record<string, string> {

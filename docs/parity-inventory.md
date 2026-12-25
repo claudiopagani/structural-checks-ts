@@ -39,6 +39,10 @@ The link to the previous implementation is severed and it is never consulted at 
 - Record updates: 2026-12-10 — the masonry-pier public action-combination API added
   `src/applications/masonry-piers/masonryPierActionCombination.ts`. TypeScript-side source files
   moved 548 -> 549. The historical JavaScript snapshot and other surface counts remain frozen.
+- Decision 0024 adds five internal TypeScript modules for input validation, first-match indexing,
+  geotechnical numeric conversion, NTC action inputs and masonry capacity curves. TypeScript source
+  files moved 549 -> 554. The slab analysis relocation replaces one domain file in place. Public
+  exports, test file counts and the historical snapshot are unchanged.
 
 ## Surface counts
 
@@ -50,7 +54,7 @@ The link to the previous implementation is severed and it is never consulted at 
 | ApplicationRegistry entries       |                30 |                 30 |
 | Application catalog entries       |                30 |                 30 |
 | Serialized schema/version symbols |                49 |                 49 |
-| Source files                      |               480 |                549 |
+| Source files                      |               480 |                554 |
 | Tests                             |               131 |                450 |
 | Validation campaigns              |                17 |                  0 |
 | Validation files                  |                27 |                  0 |

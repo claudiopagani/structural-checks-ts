@@ -1,5 +1,7 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 
+import { indexFirstBy } from "../../core/indexFirstBy.js";
+import { isRecord, errorMessage } from "../../core/validation.js";
 import {
   collectConcurrentSurfaceResultantStates,
   projectSlabResultantStatesToResistanceAxes,
@@ -119,17 +121,10 @@ export interface SlabSystemVerificationResult {
   readonly [key: string]: unknown;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isCheck(value: unknown): value is RcCheck {
   return isRecord(value);
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 import {
   amplifyNTC2018DiaphragmActions,
   createDiaphragmAssessment,
@@ -464,6 +459,7 @@ export function runSlabSystemVerifications({
   context,
 }: SlabSystemVerificationInput): SlabSystemVerificationResult[] {
   const results: SlabSystemVerificationResult[] = [];
+  const demands = indexFirstBy(demandSet?.surfaceDemands, (item) => item.id);
   for (const slab of slabs ?? []) {
     const data = slabSystemData?.[slab.id];
     if (data == null || typeof slabStateVerifier !== "function") {
@@ -481,7 +477,7 @@ export function runSlabSystemVerifications({
       continue;
     }
     try {
-      const demand = demandSet?.surfaceDemands?.find((item) => item.id === slab.id);
+      const demand = demands.get(slab.id);
       const sourceStates = demand ? collectConcurrentSurfaceResultantStates(demand) : [];
       const states = projectSlabResultantStatesToResistanceAxes({
         slab,

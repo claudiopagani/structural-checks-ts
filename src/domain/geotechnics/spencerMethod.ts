@@ -1,3 +1,5 @@
+import { errorMessage } from "../../core/validation.js";
+import { finite, positive } from "./numericInput.js";
 const REFERENCE =
   "Spencer (1967), doi:10.1680/geot.1967.17.1.11; USBR Design Standards No. 13, Chapter 4 (2011), Appendix B";
 
@@ -182,28 +184,12 @@ export interface SpencerMethodResult {
   };
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function sourceString(value: unknown): string {
   return Reflect.apply(String, undefined, [value]);
 }
 
 function isSpencerSliceArray(value: unknown): value is SpencerSliceInput[] {
   return Array.isArray(value);
-}
-
-function finite(value: unknown, label: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new Error(`${label} must be finite.`);
-  return number;
-}
-
-function positive(value: unknown, label: string): number {
-  const number = finite(value, label);
-  if (number <= 0) throw new Error(`${label} must be positive.`);
-  return number;
 }
 
 function normalizeExternalPointLoads(

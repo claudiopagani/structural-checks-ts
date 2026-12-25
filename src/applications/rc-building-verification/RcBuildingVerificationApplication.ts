@@ -1,5 +1,7 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751.
 
+import { indexFirstBy } from "../../core/indexFirstBy.js";
+import { isRecord, errorMessage } from "../../core/validation.js";
 /**
  * Reinforced Concrete Building Verification Application.
  *
@@ -157,14 +159,6 @@ function extractValidationErrors(
     }
   }
   return { errors, warnings };
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isGlobalFemDemandSet(value: unknown): value is GlobalFemDemandSet {
@@ -914,6 +908,7 @@ function runMemberVerifications({
   readonly context: RcBuildingVerifierContext;
 }): RcMemberVerificationOutput[] {
   const results: RcMemberVerificationOutput[] = [];
+  const demands = indexFirstBy(demandSet?.memberDemands, (item) => item.id);
   for (const member of members ?? []) {
     const role = member.role;
     const verifier = memberVerifiers?.[role];
@@ -926,7 +921,7 @@ function runMemberVerifications({
       });
       continue;
     }
-    const memberDemand = demandSet?.memberDemands?.find((item) => item.id === member.id);
+    const memberDemand = demands.get(member.id);
     const concurrentActionStates = memberDemand
       ? collectConcurrentMemberActionStates(asConcurrentMemberDemand(memberDemand))
       : [];
@@ -1003,6 +998,7 @@ function runJointVerifications({
   readonly context: RcBuildingVerifierContext;
 }): RcJointVerificationOutput[] {
   const results: RcJointVerificationOutput[] = [];
+  const demands = indexFirstBy(demandSet?.jointDemands, (item) => item.jointId);
   for (const joint of joints ?? []) {
     if (typeof jointVerifier !== "function") {
       results.push({
@@ -1013,7 +1009,7 @@ function runJointVerifications({
       continue;
     }
 
-    const jointDemand = demandSet?.jointDemands?.find((item) => item.jointId === joint.id);
+    const jointDemand = demands.get(joint.id);
     const concurrentActionStates = jointDemand
       ? collectConcurrentJointActionStates(asConcurrentJointDemand(jointDemand))
       : [];
@@ -1174,6 +1170,7 @@ function runWallBiaxialVerifications({
   readonly demandSet: GlobalFemDemandSet | null;
 }): RcWallBiaxialOutput[] {
   const results: RcWallBiaxialOutput[] = [];
+  const demands = indexFirstBy(demandSet?.surfaceDemands, (item) => item.id);
   for (const wall of walls ?? []) {
     const data = wallSections?.[wall.id];
     if (!data?.section) {
@@ -1184,7 +1181,7 @@ function runWallBiaxialVerifications({
       });
       continue;
     }
-    const surfaceDemand = demandSet?.surfaceDemands?.find((item) => item.id === wall.id);
+    const surfaceDemand = demands.get(wall.id);
     const femDemand: RcWallFemDemandContext = {
       schema: "strutture-js/rc-wall-fem-demand-context",
       version: 0,

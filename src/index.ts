@@ -306,7 +306,6 @@ export {
   LayerLoad,
   LinearLoadFromLineWeight,
   LinearLoadFromVolumeWeight,
-  NTC2018SlabLoadAnalysis,
   PUNCHING_ACTION_SCHEMA_VERSION,
   PUNCHING_CONNECTION_SCHEMA_VERSION,
   PUNCHING_CONTROL_PERIMETER_SCHEMA_VERSION,
@@ -1163,6 +1162,11 @@ export {
   listNTC2018ImposedLoadDefinitions,
   resolveNTC2018ImposedLoadDefinition,
 } from "./norms/ntc2018/loads/ntc2018ImposedLoads.js";
+export {
+  NTC2018SlabLoadAnalysis,
+  type NTC2018SlabLoadAnalysisOptions,
+  type NTC2018SlabLoadCoefficients,
+} from "./norms/ntc2018/loads/NTC2018SlabLoadAnalysis.js";
 export {
   NTC2018_SLAB_MATERIAL_WEIGHT_DATABASE,
   NTC2018_SLAB_VARIABLE_ACTIONS_DATABASE,

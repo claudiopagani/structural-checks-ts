@@ -1,5 +1,6 @@
 // Mechanical TypeScript migration from strutture-js 6f33baead8b88166c4b2cf94af41763412e3c751; source path: src/applications/steel-frames/checks/SteelSectionClassification.js.
 
+import { isFiniteNumber } from "../../../core/validation.js";
 import {
   createUnitResolver,
   type UnitResolver,
@@ -137,10 +138,6 @@ function round(value: unknown): unknown {
 
 function isFinitePositive(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 function normalizedNumber(value: unknown): number {
