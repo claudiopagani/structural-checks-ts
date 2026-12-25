@@ -2,6 +2,14 @@
 
 All notable public changes are recorded here.
 
+## 0.3.4
+
+- Fix FEM shell grouping when node identifiers contain `|`. Distinct edges now remain separate.
+- Speed up FEM storey classification and reinforced concrete demand lookups. Large node sets no
+  longer exceed the JavaScript argument limit during classification.
+- Reduce repeated work in masonry capacity curve sampling and NTC 2018 slab load combinations.
+  Public exports, result schemas and numerical tolerances remain unchanged.
+
 ## 0.3.3
 
 - Recover masonry wall node moments from the applied end couples, transverse load, and second-order
