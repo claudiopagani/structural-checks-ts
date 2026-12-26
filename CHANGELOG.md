@@ -2,6 +2,15 @@
 
 All notable public changes are recorded here.
 
+## 0.3.5
+
+- Correct outdated package imports, API coverage and contributor instructions. Add runnable README
+  examples with explicit units and links to the calculation methods.
+- Add a calculation guide and `llms.txt` with links to implementations, references, tests and
+  validation evidence. Worked examples cover masonry wall checks and arch verification verdicts.
+- Check local documentation links and the public export table during release verification. Public
+  APIs, formulas and numerical results are unchanged.
+
 ## 0.3.4
 
 - Fix FEM shell grouping when node identifiers contain `|`. Distinct edges now remain separate.

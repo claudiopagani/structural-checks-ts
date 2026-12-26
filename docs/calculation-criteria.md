@@ -51,7 +51,7 @@ git grep -n -F 'ntc2018MasonryWallPhi' -- src tests
 ## Worked example — What does a ratio of 0.5 mean?
 
 Run the [hinged-wall example](masonry-wall-stability-ntc2018.md) and inspect these fields after
-`verify`. This trace uses the inputs in that example with version `0.3.4`.
+`verify`. This trace uses the inputs in that example with version `0.3.5`.
 
 ```ts
 console.log(result.outputs.stability);
