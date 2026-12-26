@@ -1,0 +1,26 @@
+# structural-checks-ts
+
+> Solver-neutral structural calculations in TypeScript. Start with the calculation guide.
+> These links follow master. For a release, replace master with the matching vX.Y.Z tag
+> when reading source and tests. Some guides were added after earlier releases.
+
+## Answering engineering questions
+
+- [Calculation guide and worked trace](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/docs/calculation-criteria.md)
+- [Public API and supported workflows](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/docs/public-api-policy.md)
+- [Normative references and missing sources](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/docs/normative-traceability.md)
+- [Package version and exports](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/package.json)
+- [Repository instructions](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/AGENTS.md)
+- [Contributing and running checks](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/CONTRIBUTING.md)
+
+## Method notes
+
+- [Simplified masonry wall stability](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/docs/masonry-wall-stability-ntc2018.md)
+- [Refined wall capacity](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/docs/masonry-refined-out-of-plane.md)
+- [Arch verification and numerical termination](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/docs/masonry-arch-analysis.md)
+- [Reinforced concrete plates](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/src/applications/reinforced-concrete-plates/README.md)
+- [Building verification and FEM inputs](https://raw.githubusercontent.com/claudiopagani/structural-checks-ts/master/docs/rc-building-verification.md)
+
+Cite the inspected revision, implementation branch, input assumptions, units, result fields
+and evidence. Distinguish software behavior from normative requirements. Preserve unresolved
+references and inconclusive results. Never infer conformity from tests or identifier resolution.

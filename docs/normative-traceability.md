@@ -48,10 +48,23 @@ When required material is unavailable:
 The software implementation state, corpus editorial state, reference resolution, coverage,
 engineering validation, and conformity claims are separate axes.
 
-## Current implementation
+## What the reference check covers
 
-The current concrete-first migration resolves the canonical NTC 2018 and Circolare 2019 units used
-by the implemented scopes:
+The [checker](../scripts/check-normative-references.ts) reads the
+[migration inventory](../migration/normative-references.json) and the
+[hinged-wall reference list](../evidence/ntc2018-masonry-wall-stability-references.json). It checks
+declared identifiers. It cannot establish that every branch in the source is covered. For a
+particular result, follow the [calculation guide](calculation-criteria.md) and compare runtime
+references with the applicable manifest.
+
+For the [hinged-wall method](masonry-wall-stability-ntc2018.md), run
+`npm run check:normative-references -- --scope masonry-wall`. The
+[validation report](../evidence/ntc2018-masonry-wall-stability-validation.md) separately records
+numerical cases, tolerances and exclusions.
+
+## Reinforced concrete migration references
+
+The following NTC 2018 and Circolare 2019 provisions appear in the migration inventory.
 
 - concrete design compression strength, formula [4.1.3];
 - reinforcement design yield strength, formula [4.1.5];
@@ -82,8 +95,6 @@ reconstructed. Machine-readable mappings are recorded in
 [`migration/normative-references.json`](../migration/normative-references.json), and every migrated
 slice records its source and corpus revisions under [`migration/slices`](../migration/slices).
 
-These mappings support the implemented material, ULS uniaxial resistance, uniaxial and biaxial
-interaction-domain, service-stress, moment-curvature, shear, torsion, detailing, local beam- and
-column-member, local plate/slab-strip, punching, and seismic-wall scopes only. The corpus remains
-`extracted`, `normativeConformityClaimed` remains `false`, and unresolved reinforced-concrete
-capabilities remain `not-implemented`.
+The recorded corpus status is `extracted` and `normativeConformityClaimed` remains `false`. Use the
+[public API policy](public-api-policy.md) and the specific verification's coverage and tests to
+identify its implemented scope.

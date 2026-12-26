@@ -68,8 +68,8 @@ contract with a better one.
 ## Consequences
 
 Consumers must read `outputs.engineeringAssessment` for the design verdict instead of reinterpreting
-eccentricities, hinges, events, warnings, or other numerical output. OCFEM and other consumers that
-relied on the previous `result.status` values for design checks see the new unified mapping.
+eccentricities, hinges, events, warnings, or other numerical output. Consumers that relied on the
+previous `result.status` values for design checks see the new unified mapping.
 
 The refactoring does not change the repository's LGPL-2.1-or-later license, canonical-authority
 decision, historical derivation record, normative disclaimer, or solver-neutral boundary.

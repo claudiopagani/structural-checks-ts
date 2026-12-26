@@ -6,7 +6,7 @@ package-lock.json
 tmp/
 # Frozen historical migration records are provenance evidence and are never reformatted.
 migration/parity-inventory.json
-src/applications/reinforced-concrete-plates/README.md
+migration/snapshots/0213-reinforced-concrete-plates.README.txt
 
 # Generated validation artifacts are never reformatted by hand.
 benchmarks/masonry-arches/results/

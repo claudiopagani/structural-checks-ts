@@ -63,10 +63,13 @@ The link to the previous implementation is severed and it is never consulted at 
 | Browser gates                     |                 1 |                  1 |
 | Web Worker gates                  |                 1 |                  1 |
 
-## Dependency-ordered remaining backlog
+## Historical migration gaps
 
-The JSON inventory contains the exact item IDs for every non-exact item. The groups below are the
-implementation order required by the repository architecture.
+These counts describe the original migration categories. The 94 items below refer to historical
+package validation assets. For current checks and benchmarks see
+[the contribution workflow](../CONTRIBUTING.md) and [arch benchmarks](../benchmarks/masonry-arches).
+The tests count includes historical files, and the entry point count measures export keys before
+expanding the wildcard.
 
 - **domain** — no remaining items.
 - **norms** — no remaining items.

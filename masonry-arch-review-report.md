@@ -1,5 +1,9 @@
 # Critical technical review: masonry-arch test & validation assets
 
+> Historical review of the revision below. For current behavior see the
+> [arch guide](docs/masonry-arch-analysis.md) and
+> [benchmark results](benchmarks/masonry-arches/results/validation-report.md).
+
 **Repository:** structural-checks-ts | **Scope:** tests/masonry-arch-\*.test.ts (11 files, ~110
 tests), benchmarks/masonry-arches/, 4 docs | **HEAD reviewed:**
 74a58c8863c5d1edae7bda1fee275782ec63bfa2

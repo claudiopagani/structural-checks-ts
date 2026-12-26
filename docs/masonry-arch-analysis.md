@@ -8,7 +8,8 @@ This module models a two-dimensional chain of rigid voussoirs. Its API deliberat
 2. the engineering objective;
 3. the numerical continuation strategy.
 
-There are no compatibility routers or mode flags. Use exactly one analysis function:
+Use [standard verification](#standard-verification) (`analyzeMasonryArchVerification`) for the
+design verdict. For a specific analysis objective, choose one of the lower-level functions below.
 
 - `analyzeMasonryArchEquilibrium` for an assigned rigid-plastic equilibrium;
 - `analyzeMasonryArchLimit` for direct rigid-plastic limit analysis;

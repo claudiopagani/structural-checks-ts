@@ -3,6 +3,10 @@
 
 # Decision 0001 — Publication identity, compatibility, and history remain open
 
+> **Publication update.** The publication status below describes the original decision. The public
+> npm identity is now `structural-checks-ts`. See the [package manifest](../../package.json),
+> [release procedure](../../RELEASE.md) and [changelog](../../CHANGELOG.md) for current practice.
+
 ## Context
 
 The repository name and its canonical engineering authority are approved. The final npm identity,

@@ -133,6 +133,7 @@
     "check:packed-consumer": "node --experimental-strip-types scripts/check-packed-package-consumer.ts",
     "check:provenance": "node --experimental-strip-types scripts/check-provenance.ts",
     "check:worker-bundle": "node --experimental-strip-types scripts/check-worker-bundle.ts",
+    "check:docs": "node --experimental-strip-types scripts/check-documentation.ts",
     "check:encoding": "node --experimental-strip-types scripts/check-encoding.ts",
     "check:parity-inventory": "node --experimental-strip-types scripts/check-parity-inventory.ts",
     "check:extrados-contact-tangent": "node --experimental-strip-types scripts/check-masonry-arch-extrados-contact-tangent.ts",
@@ -141,7 +142,7 @@
     "benchmark:masonry-arches:run": "node --experimental-strip-types scripts/benchmark-masonry-arches.ts",
     "benchmark:masonry-arches:write": "npm run build && node --experimental-strip-types scripts/benchmark-masonry-arches.ts --full --write-evidence",
     "benchmark:masonry-arches:extrados-contact": "npm run build && node --experimental-strip-types scripts/benchmark-masonry-arch-extrados-contact.ts --timed",
-    "release:verify": "npm run build && npm run format:check && npm run lint && npm run typecheck && npm run test:run && npm run check:architecture && npm run check:normative-references && npm run check:provenance && npm run check:parity-inventory && npm run check:package && npm run check:packed-consumer -- --use-existing-build && npm run check:worker-bundle && npm run check:encoding && npm run check:extrados-contact-tangent && npm run check:extrados-contact-performance && npm run benchmark:masonry-arches:run",
+    "release:verify": "npm run build && npm run format:check && npm run lint && npm run typecheck && npm run test:run && npm run check:architecture && npm run check:normative-references && npm run check:provenance && npm run check:parity-inventory && npm run check:package && npm run check:packed-consumer -- --use-existing-build && npm run check:worker-bundle && npm run check:docs && npm run check:encoding && npm run check:extrados-contact-tangent && npm run check:extrados-contact-performance && npm run benchmark:masonry-arches:run",
     "check": "npm run release:verify"
   },
   "devDependencies": {

@@ -23,6 +23,8 @@ The application can produce a complete executable result for the declared fixtur
 implemented software behavior from normative traceability and do not make legal, regulatory, or
 professional conformity claims.
 
-The boundary and its exact source provenance are recorded in migration slices 0028-0035. The
-behavioral authority is `strutture-js` revision `6f33baead8b88166c4b2cf94af41763412e3c751`; the
-normative corpus revision is `41da3faa489600173106935bbcf726119300e48d`.
+[Migration slices](../migration/slices) 0028-0035 record the historical `strutture-js` revision
+`6f33baead8b88166c4b2cf94af41763412e3c751` and corpus revision
+`41da3faa489600173106935bbcf726119300e48d`. The current
+[TypeScript application](../src/applications/rc-building-verification/RcBuildingVerificationApplication.ts)
+and its [closure tests](../tests/rc-building-closure.test.ts) define the executable boundary.

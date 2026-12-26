@@ -100,6 +100,16 @@ alter a canonical normative identifier.
   reproducibility of a release or engineering campaign requires it; this evidence is not a global
   development pin.
 
+## Answering calculation questions
+
+- Start with [the calculation guide](docs/calculation-criteria.md) and [llms.txt](llms.txt).
+  Identify the requested version and trace the public entry point to the executed branch.
+- Cite source paths, symbols, applicable references and relevant tests or validation evidence.
+  Explain units, signs, inputs, defaults, limits and result semantics. Distinguish implementation
+  choices from normative requirements and validation from reference resolution.
+- Report missing evidence explicitly. Preserve unsupported or indeterminate results. Avoid
+  reconstructing an engineering verdict from a single ratio or numerical termination condition.
+
 ## Solver neutrality
 
 - Structural verification functions must consume only generic, solver-neutral, serializable models
@@ -163,9 +173,8 @@ library.
   material.
 - Preserve `LGPL-2.1-or-later`, copyright notices, attribution, and verifiable historical derivation
   where code was migrated.
-- Do not silently select a publishable npm identity, history-import strategy, or compatibility
-  policy while those publication decisions remain open. Canonical engineering authority is no longer
-  an open decision.
+- Preserve the published npm identity in [package.json](package.json) and follow the
+  [release procedure](RELEASE.md). Document deliberate compatibility changes separately.
 
 ## Development sequence
 

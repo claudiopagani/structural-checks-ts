@@ -10,6 +10,7 @@ const normativeRoot = path.resolve(repositoryRoot, "..", "strutture-normative");
 const sourceRevision = "6f33baead8b88166c4b2cf94af41763412e3c751";
 const normativeRevision = "41da3faa489600173106935bbcf726119300e48d";
 const sourcePath = "src/applications/reinforced-concrete-plates/README.md";
+const snapshotPath = "migration/snapshots/0213-reinforced-concrete-plates.README.txt";
 const sourceBlobSha1 = "ba943a0a8e0e8fbb22dbff6675041801a69d57c6";
 
 function gitOutput(repository: string, ...arguments_: readonly string[]): string {
@@ -33,7 +34,7 @@ void test("reinforced-concrete plates documentation matches the pinned source ex
       encoding: "utf8",
     },
   );
-  const targetText = readFileSync(path.join(repositoryRoot, sourcePath), "utf8");
+  const targetText = readFileSync(path.join(repositoryRoot, snapshotPath), "utf8");
 
   assert.equal(targetText, sourceText);
   assert.deepEqual(

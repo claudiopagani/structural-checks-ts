@@ -4,11 +4,24 @@
 with no intended public API break. MINOR releases may add functionality and may make deliberate,
 documented public-contract revisions while the library matures.
 
-## One-time publication of 0.1.0
+## Publishing a new version
 
-npm Trusted Publishing can be configured only after the package exists. A maintainer must therefore
-bootstrap `0.1.0` interactively. These steps have not been executed by this repository-preparation
-change.
+1. Update `package.json`, `package-lock.json`, [CHANGELOG.md](CHANGELOG.md) and the expected
+   versions in [the package check](scripts/check-package.ts) and
+   [the consumer check](scripts/check-packed-package-consumer.ts).
+2. Follow the [contributor setup](CONTRIBUTING.md), run `npm run release:verify`, inspect
+   `npm pack --dry-run --json` and review the complete diff.
+3. Commit the release and push it. Create and push a matching annotated `vX.Y.Z` tag.
+4. Publish a GitHub Release for that exact tag. This triggers the
+   [publish workflow](.github/workflows/publish.yml), which verifies the tag, rebuilds, runs the
+   checks and publishes through npm Trusted Publishing.
+5. Check the workflow result and verify the npm version and commit with
+   `npm view structural-checks-ts@X.Y.Z version gitHead dist.integrity --json`.
+
+## Historical setup for 0.1.0
+
+The first publication bootstrapped the package before Trusted Publishing was configured. The
+following commands document the original setup and are outside the regular release procedure.
 
 ```sh
 git status --short
@@ -40,15 +53,3 @@ The equivalent npm website settings are: GitHub owner `claudiopagani`, repositor
 `structural-checks-ts`, workflow `publish.yml`, and allowed action `npm publish`. Verify a trusted
 release before restricting traditional token publishing according to npm security guidance. The
 workflow deliberately contains no long-lived npm token.
-
-## Subsequent 0.x releases
-
-1. Update `package.json`, `package-lock.json`, and this changelog to the same version.
-2. Run `npm run release:verify`, inspect `npm pack --dry-run --json`, and review the complete diff.
-3. Commit the release, push it, create and push the matching annotated `vX.Y.Z` tag.
-4. Publish a GitHub Release for that exact tag.
-5. Let `.github/workflows/publish.yml` verify the tag, rebuild, test, and publish through npm
-   Trusted Publishing; then verify with `npm view structural-checks-ts@X.Y.Z`.
-
-npm staged publishing may be adopted later as an optional human-approval hardening step. It is not
-required by the current release workflow.

@@ -1,38 +1,34 @@
-# RC Plates
+# Reinforced concrete plates
 
-Modulo applicativo pubblico `reinforced-concrete-plates` per verifiche locali di
-piastre piane in calcestruzzo armato su strisce convenzionali larghe 1.000 mm.
+Use this public subpath for local checks on conventional 1000 mm strips.
 
-Workflow disponibili:
-
-- `ULS_BENDING_SHEAR`;
-- `SLS_STRESS_CRACKING`;
-- `SLS_SIMPLIFIED_DEFLECTION`.
-
-Il modulo ruota le risultanti negli assi comuni delle armature, costruisce le
-domande equivalenti Wood-Armer e delega resistenza SLU, taglio, tensioni SLE e
-fessurazione ai verificatori sezionali esistenti. Il terzo workflow esegue solo
-lo screening di snellezza `flat_slab`: non calcola abbassamenti.
-Il limite di snellezza è calcolato separatamente per estradosso e intradosso;
-in ciascuna direzione governa il limite inferiore delle due facce, interpolato
-tra 24 a `rho_l = 0,5%` e 17 a `rho_l = 1,5%`.
-
-Il taglio può essere verificato senza armatura trasversale oppure con una
-maglia regolare di S verticali descritta da `diameter`, `spacingX` e
-`spacingY`. Il risultato espone resistenza del traliccio, resistenza non armata
-e meccanismo selezionato. Il punzonamento non è incluso.
-
-Le verifiche sezionali usano rettangoli uniaxiali estesi per tutta la larghezza
-della striscia.
-
-La specifica completa, incluse unità, segni, fonti e limiti, è in
-[`docs/reinforced-concrete-plates-method.md`](../../../docs/reinforced-concrete-plates-method.md).
-
-Entry point pubblico:
-
-```js
+```ts
 import {
+  RC_PLATE_ANALYSIS_TYPES,
   ReinforcedConcretePlateApplication,
   ReinforcedConcretePlateModel,
-} from "strutture-js/applications/reinforced-concrete-plates";
+} from "structural-checks-ts/applications/reinforced-concrete-plates";
 ```
+
+The [model](ReinforcedConcretePlateModel.ts) normalizes units and checks the strip width. Start with
+the [input types](types.ts) and follow the [verification](ReinforcedConcretePlateVerification.ts)
+for the selected workflow. The application uses supplied plate resultants. It rotates actions to the
+reinforcement axes and derives [Wood-Armer moments](actions/woodArmer.ts).
+
+- `ULS_BENDING_SHEAR` checks [bending](checks/verifyPlateBending.ts) and
+  [shear](checks/verifyPlateShear.ts) on rectangular strips. Shear reinforcement can be omitted or
+  specified as a regular grid of vertical links with `diameter`, `spacingX` and `spacingY`.
+- `SLS_STRESS_CRACKING` evaluates
+  [service stresses and indirect crack control](checks/verifyPlateServiceability.ts).
+- `SLS_SIMPLIFIED_DEFLECTION` checks [flat-slab slenderness](checks/verifyPlateSlenderness.ts). Each
+  direction uses the lower of the two face limits. The
+  [shared check](../rc-cracked-deflection/analysis/DeflectionChecks.ts) uses Circolare 2019 Table
+  C4.1.I. This workflow does not compute displacements.
+
+Punching is a [separate application](../reinforced-concrete-punching/index.ts). This module excludes
+membrane actions, global cracked analysis and plate finite-element analysis.
+
+The [original README](../../../migration/snapshots/0213-reinforced-concrete-plates.README.txt) is
+retained verbatim for
+[migration slice 0213](../../../migration/slices/0213-applications-reinforced-concrete-plates-documentation.json).
+Its import and documentation links belong to the historical source repository.

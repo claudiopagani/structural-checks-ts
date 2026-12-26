@@ -40,6 +40,10 @@ rollback constraint.
 Historical `corpus.revision` and `corpus.status` fields in migration manifests retain their original
 provenance meaning. They are not the active compatibility contract.
 
+> **Publication update.** The publication status below describes the original decision. The public
+> npm identity is now `structural-checks-ts`. See the [package manifest](../../package.json),
+> [release procedure](../../RELEASE.md) and [changelog](../../CHANGELOG.md) for current practice.
+
 ## Publication decisions that remain open
 
 Canonical engineering authority is distinct from npm publication. The final package identity,

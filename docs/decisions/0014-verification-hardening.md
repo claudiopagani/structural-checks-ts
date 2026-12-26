@@ -65,4 +65,5 @@ contract did not match the implementation:
   identity on PASS/INDETERMINATE/FAIL, static-route lambda semantics, and post-refinement
   internal-state coherence.
 - `docs/masonry-arch-analysis.md` and the benchmark coverage matrix were updated to HEAD reality.
-- No OCFEM changes, no new mechanics, no staged construction, no benchmark data changes.
+- The change excludes consumer changes, new mechanics, staged construction and benchmark data
+  changes.

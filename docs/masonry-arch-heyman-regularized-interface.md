@@ -3,10 +3,8 @@
 Status: implemented | Scope: `domain/masonry/interfaces`, `domain/masonry/rigid-blocks`,
 `applications/masonry-arches`
 
-This document describes the regularized Heyman-type deformable interface model. It is the mechanical
-capability a future OCFEM Standard mode can build on, while this repository keeps the solver-neutral
-library boundary: the model lives entirely inside the existing masonry-arch pipelines, and no
-OCFEM-specific code exists here.
+The regularized Heyman-type deformable interface model runs within the existing solver-neutral
+[masonry-arch analysis workflows](masonry-arch-analysis.md).
 
 ## What the model is
 
@@ -103,7 +101,7 @@ Everything else is unchanged:
 - a certified global limit point below lambda = 1 remains `FAIL` with `failureMode = "instability"`
   and `lambdaVerificationLimit < 1`;
 - numerical failure without a certified limit point remains `INDETERMINATE`, never `FAIL`;
-- no new verdicts (no "Heyman PASS"): OCFEM presentation is a consumer concern.
+- the existing engineering verdicts apply to this model.
 
 Deformable models keep `response: "deformable"`, so `analyzeMasonryArchVerification` selects the
 existing `arc-length-continuation` route; no separate Heyman solver exists.
